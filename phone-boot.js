@@ -207,7 +207,7 @@ function copyKey(path) {
   const pairs = Array.from(new URLSearchParams(q || '').entries()).filter(p => p[1] !== '').sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
   return name + (pairs.length ? '?' + new URLSearchParams(pairs).toString() : '');
 }
-const LAPTOP_ONLY = 'That is done on the laptop. On the phone, use + Add to send rent, a repair, a receipt or a trip; it waits on the laptop for a tick.';
+const LAPTOP_ONLY = 'That is done on the laptop. On the phone, use + Add to send rent, a repair, a receipt, a trip or a shared cost; it waits on the laptop for a tick.';
 
 window.bmpos = {
   phone: true,

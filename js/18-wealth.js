@@ -39,6 +39,7 @@ SCREEN_FN.wealth = async main => {
     '<details><summary>How each figure is made</summary><table class="grid fc"><thead><tr><th>Item</th><th>Owner</th><th class="num">Whole amount</th><th>From</th></tr></thead><tbody>' +
     d.lines.map(l => '<tr><td>' + esc(l.kind + ': ' + l.name) + '</td><td>' + esc(l.owner_name) + '</td><td class="num">' + (l.full_p == null ? pill('Unknown', 'bad') : (l.side === 'debt' ? '−' : '') + pounds(l.full_p)) + wBasis(l.basis) +
       (l.stale ? ' ' + pill('old figure', 'warn') : '') + '</td><td class="small" style="white-space:normal;min-width:260px;width:460px">' + esc(l.why) + '</td></tr>').join('') + '</tbody></table></details></div>' +
+    wSurplus(d.household_surplus) +
     '<div class="card"><h3>Your home</h3>' + homesH + '</div>' +
     '<div class="card"><h3>Things you own</h3>' + grid('wHold', [
       { key: 'person_id', label: 'Owner', width: 110, edit: true, opts: who, raw: r => r.person_id == null ? '' : String(r.person_id), render: r => esc(ownerName(r.person_id)) },
@@ -85,6 +86,7 @@ SCREEN_FN.wealth = async main => {
     $$('[data-darch]', main).forEach(b => { b.onclick = async () => { if (await archiveIt('debt', +b.dataset.darch, 'this loan')) render(); }; });
   }, 0);
   const today = d.today;
+  wireGo(main);
   const ah = $('#wAddH');
   if (ah) ah.onclick = async () => {
     const v = await ask('Add something you own', 'Your home, a bank or savings account, an ISA, investments, a pension or a vehicle. Leave the owner as Joint if you own it together (it is split equally).', [
@@ -115,3 +117,20 @@ SCREEN_FN.wealth = async main => {
 };
 
 /* 0.24.0: start() moved to the end of 19-planner.js, now the last screen file. */
+
+/* 0.61.0: what the household leaves to save (bmpos/household.py surplus()). Planned from Who pays in, actual from the
+   household bank lines. Shown here so savings plans start from real figures; nothing is moved or saved by itself. */
+function wSurplus(s) {
+  if (!s) return '';
+  const m = s.months || [];
+  return '<div class="card"><div class="row between"><h3>From the household: left to save</h3><button data-go="hhbills">Who pays in</button></div><div class="tiles">' +
+    '<div class="tile"><div class="muted">Planned left over a month</div><div class="big">' + (s.planned_left_p == null ? '<span class="muted">Not set</span>' : esc(pounds(s.planned_left_p))) + '</div>' +
+      '<div class="muted small">' + (s.per_person.length ? s.per_person.map(p => esc(p.name) + ' ' + esc(pounds(p.left_p))).join(' · ') : 'Add what you each pay in') + '</div></div>' +
+    '<div class="tile"><div class="muted">Saved each month (regular)</div><div class="big">' + esc(pounds(s.savings_p)) + '</div><div class="muted small">' + s.savings.length + ' saving' + (s.savings.length === 1 ? '' : 's') + ' with a monthly amount</div></div>' +
+    '<div class="tile"><div class="muted">Actually left over (average)</div><div class="big">' + (s.avg_left_p == null ? '<span class="muted">Not known yet</span>' : esc(pounds(s.avg_left_p))) + '</div>' +
+      '<div class="muted small">' + (m.length ? 'Last ' + m.length + ' month' + (m.length === 1 ? '' : 's') + ' of household lines' : 'No household bank lines yet') + '</div></div></div>' +
+    (m.length ? '<table class="grid"><thead><tr><th>Month</th><th class="num">Money in</th><th class="num">Spent</th><th class="num">Saved</th><th class="num">Left over</th><th></th></tr></thead><tbody>' +
+      m.map(x => '<tr><td>' + esc(hhMonthName(x.month)) + '</td><td class="num">' + esc(pounds(x.income_p)) + '</td><td class="num">' + esc(pounds(x.spent_p)) + '</td><td class="num">' + esc(pounds(x.saved_p)) +
+        '</td><td class="num ' + (x.left_p < 0 ? 'bad-text' : '') + '">' + esc(pounds(x.left_p)) + '</td><td>' + (x.todo ? pill(x.todo + ' not categorised', 'warn') : '') + '</td></tr>').join('') + '</tbody></table>' : '') +
+    '<p class="muted small">' + esc(s.why) + ' ' + statusPill(s.basis) + ' To count money left over in the Planner and Retirement, put it on a saving\'s "Paid in a month" below.</p></div>';
+}

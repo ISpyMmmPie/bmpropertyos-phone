@@ -12,6 +12,7 @@ function phDetail(e) {
   if (e.kind === 'repair') return esc(f.title || '') + ' · ' + esc(f.status || '') + (f.supplier ? ' · ' + esc(f.supplier) : '') + (e.amount_pence ? ' · ' + (e.amount_basis === 'estimate' ? 'quote or guess' : 'final bill') : '');
   if (e.kind === 'receipt') return esc(f.supplier || '') + (f.vat_pence ? ' (VAT ' + pounds(f.vat_pence) + ')' : '');
   if (e.kind === 'trip') return esc((f.from || 'Home') + ' to ' + (f.to || '')) + ', ' + esc(f.miles) + ' miles' + (f.return_trip ? ' each way' : '') + ' · ' + esc(f.reason || '');
+  if (e.kind === 'shared') return esc(f.what || '') + ' · ' + ({ half: 'half each', all: 'all theirs', part: 'their part ' + pounds(f.owed_pence || 0) }[f.split] || '');
   return '';
 }
 
@@ -48,7 +49,7 @@ SCREEN_FN.phone = async main => {
         const choose = e.kind === 'receipt' ? '<select data-phk="cat" data-phid="' + it.id + '">' + opt(cats, v.cat || (e.fields || {}).category || '') + '</select>'
           : e.kind === 'trip' && d.vehicles.length > 1 ? '<select data-phk="vehicle_id" data-phid="' + it.id + '">' + opt(vehs, v.vehicle_id || '') + '</select>' : '';
         return '<tr><td><b>' + esc(it.label) + '</b><div class="small muted">' + esc(it.adds.join(' + ')) + '</div></td><td>' + ukDate(e.date) + '</td>' +
-          '<td><select data-phk="property_id" data-phid="' + it.id + '">' + opt(props, v.property_id || e.property_id || '') + '</select></td>' +
+          '<td>' + (e.kind === 'shared' ? '<span class="muted small">Household (Shared costs)</span>' : '<select data-phk="property_id" data-phid="' + it.id + '">' + opt(props, v.property_id || e.property_id || '') + '</select>') + '</td>' +
           '<td class="num">' + esc(it.amount) + '</td>' +
           '<td class="small">' + phDetail(e) + (e.note ? '<div class="muted">' + esc(e.note) + '</div>' : '') +
             (it.photos.length ? '<div>' + it.photos.map((p, i) => '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + '</a>').join(' · ') + '</div>' : '') + '</td>' +

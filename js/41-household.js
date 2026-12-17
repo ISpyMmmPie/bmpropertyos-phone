@@ -42,6 +42,7 @@ SCREEN_FN.household = async main => {
      ['Left over', pounds(d.left_p), d.left_p >= 0 ? 'Money in less spent and saved' : 'More went out than came in'],
      [d.current ? 'Bills still to come out' : 'Bills each month', pounds(d.current ? d.due_left_p : d.bills.monthly_p), d.bills.bills.length + ' bill' + (d.bills.bills.length === 1 ? '' : 's')]]
       .map(t => '<div class="tile"><div class="muted">' + esc(t[0]) + '</div><div class="big">' + esc(t[1]) + '</div><div class="muted small">' + esc(t[2]) + '</div></div>').join('') + '</div>';
+  (d.shared || []).filter(b => b.amount_p).forEach(b => { h += '<div class="card row between"><span><b>Shared costs:</b> ' + esc(b.says) + '</span><button data-go="hhshared">Open the tab</button></div>'; });
   if (d.todo) h += '<div class="warnbox">' + d.todo + ' bank line' + (d.todo === 1 ? '' : 's') + ' in ' + esc(hhMonthName(d.month)) + ' still need a category (' + esc(pounds(d.todo_out_p)) + ' out), so the figures above leave them out. ' +
     '<button data-go="hhspend" class="primary">Categorise them</button></div>';
   if (!d.lines) h += '<div class="card"><p>No household bank lines for ' + esc(hhMonthName(d.month)) + ' yet. Drop a statement PDF on <a data-go="inbox">Add documents</a>, or bring in a CSV on <a data-go="import">Bank imports</a>, for a personal or joint account ' +
@@ -179,7 +180,8 @@ SCREEN_FN.hhspend = async main => {
       '<td class="num">' + rcAmt(l.amount_p) + '</td>' +
       '<td>' + (l.category ? esc(l.category) + (l.bill ? '<div class="muted small">' + esc(l.bill) + '</div>' : '')
         : l.suggestion ? '<span class="muted">Suggested:</span> ' + esc(l.suggestion.cat) + '<div class="muted small">' + esc(l.suggestion.why) + '</div>' : '<span class="muted">Not categorised</span>') + '</td>' +
-      '<td class="nowrap">' + (admin ? (l.category ? '<button class="small" data-hhun="' + l.id + '">Undo</button>' : '<button class="small" data-hhset="' + l.id + '">Choose…</button>') : '') + '</td></tr>').join('') + '</tbody></table>'
+      '<td class="hhacts">' + (admin ? (l.category ? '<button class="small" data-hhun="' + l.id + '">Undo</button>' : '<button class="small" data-hhset="' + l.id + '">Choose…</button>') : '') +
+      (l.shared_id ? ' ' + recLink('hh_shared', l.shared_id, 'Shared') : admin && l.amount_p < 0 ? ' <button class="small" data-hhshare="' + l.id + '" title="Put it on the shared-costs tab: the other person owes their part">Share it</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
     : '<p class="muted">' + (HH.show === 'todo' ? 'Every household line in ' + esc(hhMonthName(d.month)) + ' has a category.' : 'No household bank lines in ' + esc(hhMonthName(d.month)) + '.') + '</p>') +
     '<p class="muted small">Only lines that are not property payments show here: a line matched or recorded on Reconcile belongs to the properties, never to both.</p></div>';
   main.innerHTML = h;
@@ -200,6 +202,14 @@ SCREEN_FN.hhspend = async main => {
       { name: 'bill', label: 'The bill it pays (if any)', type: 'select', opts: [['', 'None']].concat(d.bills.map(b => [b.id, b.name])), value: l.suggestion && l.suggestion.bill_id ? l.suggestion.bill_id : '' }], 'Save');
     if (!v) return;
     try { await api('POST', 'household', { action: 'categorise', line: l.id, cat: v.cat, bill: v.bill, reason: 'categorised' }); toast('Saved.'); render(); } catch (x) { toast(x.message, true); }
+  }; });
+  $$('[data-hhshare]', main).forEach(btn => { btn.onclick = async () => {
+    const l = d.lines.find(x => x.id === +btn.dataset.hhshare);
+    const sd = await api('GET', 'hhshared');
+    if (sd.people.length < 2) return toast('Shared costs need two people: add the second on Owners.', true);
+    const payer = l.owner_id || sd.people[0].id;
+    if (await shAdd(sd, 'Shared cost', { what: l.payee || 'Shared cost', amount: poundsRaw(-l.amount_p), on_date: ukDate(l.date), owed_to_id: payer,
+      owed_by_id: (sd.people.find(p => p.id !== payer) || {}).id, category: l.category || '', bank_line_id: l.id })) render();
   }; });
   $$('[data-hhun]', main).forEach(btn => { btn.onclick = async () => {
     try { await api('POST', 'household', { action: 'uncategorise', line: +btn.dataset.hhun, reason: 'category taken off' }); render(); } catch (x) { toast(x.message, true); }

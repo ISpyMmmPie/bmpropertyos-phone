@@ -6,10 +6,10 @@
 
 const PHONE_SCREENS = new Set(['home', 'kpis', 'progress', 'documents', 'checks', 'properties', 'values', 'certs', 'renters', 'repairs',
   'contacts', 'money', 'suppliers', 'agents', 'loans', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'pay', 'yearend', 'rules', 'wealth',
-  'retire', 'forecast', 'scenarios', 'planner', 'history']);
+  'retire', 'forecast', 'scenarios', 'planner', 'history', 'household', 'hhbills', 'hhspend', 'hhshared']);
 for (let i = SCREENS.length - 1; i >= 0; i--) if (SCREENS[i][0] === 'sep' || !PHONE_SCREENS.has(SCREENS[i][0])) SCREENS.splice(i, 1);
 
-const PH_TABS = [['home', 'Home', 'home'], ['taxyear', 'Tax', 'taxyear'], ['wealth', 'Wealth', 'wealth'], ['properties', 'Properties', 'properties']];   // 0.56.0: the sections (Household is laptop only for now)
+const PH_TABS = [['home', 'Home', 'home'], ['taxyear', 'Tax', 'taxyear'], ['wealth', 'Wealth', 'wealth'], ['household', 'Household', 'household'], ['properties', 'Properties', 'properties']];   // 0.61.0: Household on the phone too
 
 function copyAge() {
   const c = PHONE.copy;
@@ -96,7 +96,7 @@ docButtons = function (d) {
 viewDoc = function () { toast('Files kept on the laptop open there. Google Drive links open in Drive.', true); };
 
 /* ---------------------------------------------------------------- + Add: entries for the laptop to tick */
-const ADD_KINDS = { rent: 'Rent received', repair: 'A repair', receipt: 'A receipt', trip: 'A trip' };
+const ADD_KINDS = { rent: 'Rent received', repair: 'A repair', receipt: 'A receipt', trip: 'A trip', shared: 'A shared cost' };
 const pad2 = n => (n < 10 ? '0' : '') + n;
 const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
 function newId() {
@@ -136,8 +136,15 @@ function addForm(kind) {
   const f = (id, label, html) => '<label>' + esc(label) + html + '<span class="err" data-err="' + id + '"></span></label>';
   const inp = (id, attrs) => '<input id="pa_' + id + '" ' + (attrs || '') + '>';
   const date = (label) => f('date', label, inp('date', 'type="date" value="' + todayIso() + '" max="' + todayIso() + '"'));
-  let h = f('property', 'Property', '<select id="pa_property">' + popts + '</select>');
-  if (kind === 'rent') {
+  let h = kind === 'shared' ? '' : f('property', 'Property', '<select id="pa_property">' + popts + '</select>');
+  if (kind === 'shared') {          // 0.61.0: one of you paid; the other owes their part (Household > Shared costs)
+    const ppl = ((PHONE.copy.answers.hhshared || {}).people || []);
+    const po = sel => ppl.map((p, i) => '<option value="' + p.id + '"' + (i === sel ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+    h += f('what', 'What for (for example Fuel)', inp('what', 'maxlength="120"')) + date('Date') + f('amount', 'Whole cost (£)', inp('amount', 'inputmode="decimal"')) +
+      f('owed_to', 'Who paid', '<select id="pa_owed_to">' + po(0) + '</select>') + f('owed_by', 'Who owes their part', '<select id="pa_owed_by">' + po(1) + '</select>') +
+      f('split', 'Split', '<select id="pa_split"><option value="half">Half each</option><option value="all">All theirs</option><option value="part">Their part (type it below)</option></select>') +
+      f('owed', 'Their part (£), only if typed', inp('owed', 'inputmode="decimal"'));
+  } else if (kind === 'rent') {
     const ten = (pf.tenancies || []).find(t => !t.end && !t.archived);
     h += date('Date received') + f('amount', 'Amount received (£)', inp('amount', 'inputmode="decimal" value="' + (ten && ten.rent_p ? (ten.rent_p / 100).toFixed(2) : '') + '"')) +
       f('paid_by', 'Paid by', '<select id="pa_paid_by"><option value="agent">Letting agent (after their fees)</option><option value="tenant">Tenant directly</option></select>') +
@@ -161,7 +168,7 @@ function addForm(kind) {
       f('reason', 'Reason', inp('reason', 'maxlength="120"'));
   }
   h += f('note', 'Note (optional)', '<textarea id="pa_note" maxlength="1000"></textarea>');
-  if (kind !== 'trip') h += f('photos', 'Photos (optional, up to 6)', '<input id="pa_photos" type="file" accept="image/*" capture="environment" multiple>');
+  if (kind !== 'trip' && kind !== 'shared') h += f('photos', 'Photos (optional, up to 6)', '<input id="pa_photos" type="file" accept="image/*" capture="environment" multiple>');
   return h;
 }
 
@@ -170,11 +177,18 @@ function readAdd(kind) {
   const errs = {};
   const e = { schema: 'bmpos.phone.entry', version: 1, id: newId(), created_at: new Date().toISOString(), created_by: '', kind,
     property_id: v('property') || null, date: v('date'), amount_pence: null, amount_basis: 'actual', fields: {}, note: v('note'), photos: [] };
-  if (!e.property_id) errs.property = 'Choose the property.';
+  if (!e.property_id && kind !== 'shared') errs.property = 'Choose the property.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) errs.date = 'Choose a date.';
   else if (e.date > todayIso()) errs.date = 'That date is in the future.';
   const amt = (id, req) => { const r = pence(v(id), req); if (r.error) errs[id] = r.error; return r.p == null ? null : r.p; };
-  if (kind === 'rent') {
+  if (kind === 'shared') {
+    if (!v('what')) errs.what = 'Say what it was for.';
+    e.amount_pence = amt('amount', true);
+    if (v('owed_to') === v('owed_by')) errs.owed_by = 'Choose the other person.';
+    const part = v('split') === 'part' ? amt('owed', true) : null;
+    if (part != null && e.amount_pence != null && part > e.amount_pence) errs.owed = 'Their part cannot be more than the whole cost.';
+    e.fields = { what: v('what'), owed_to: v('owed_to'), owed_by: v('owed_by'), split: v('split'), owed_pence: part };
+  } else if (kind === 'rent') {
     e.amount_pence = amt('amount', true); e.fields = { paid_by: v('paid_by'), fees_deducted_pence: amt('fees', false) };
   } else if (kind === 'repair') {
     if (!v('title')) errs.title = 'Say what needs fixing.';
