@@ -74,3 +74,7 @@ body.phone .tourbox, body.phone .tour { bottom: calc(72px + env(safe-area-inset-
 body.phone #toast { transform: none; left: 12px; right: 12px; max-width: none; }
 body.phone td, body.phone th { min-width: 64px; }
 body.phone tr.phrow { cursor: pointer; }
+
+/* 0.54.0: asking for the data passphrase */
+.phpass { position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.phpass .card { max-width: 420px; width: 100%; background: var(--card, var(--bg)); }

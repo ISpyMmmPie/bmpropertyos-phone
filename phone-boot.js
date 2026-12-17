@@ -17,13 +17,80 @@ const PHONE = {
 
 /* ---------------------------------------------------------------- keeping the copy on the phone */
 const PCACHE = 'bmpos-phone-copy';
-async function keepCopy(text) {
-  try { const c = await caches.open(PCACHE); await c.put('copy.json', new Response(text, { headers: { 'Content-Type': 'application/json' } })); } catch (e) { /* not kept: works while open */ }
+/* kept as it came from Drive: still encrypted when the laptop encrypted it (0.54.0) */
+async function keepCopy(bytes) {
+  try { const c = await caches.open(PCACHE); await c.put('copy.json', new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream' } })); } catch (e) { /* not kept: works while open */ }
 }
 async function keptCopy() {
-  try { const c = await caches.open(PCACHE); const r = await c.match('copy.json'); return r ? await r.text() : null; } catch (e) { return null; }
+  try { const c = await caches.open(PCACHE); const r = await c.match('copy.json'); return r ? new Uint8Array(await r.arrayBuffer()) : null; } catch (e) { return null; }
 }
-async function forgetCopy() { try { await caches.delete(PCACHE); } catch (e) { /* nothing kept */ } }
+async function forgetCopy() { try { await caches.delete(PCACHE); } catch (e) { /* nothing kept */ } await forgetKeys(); }
+
+/* ---------------------------------------------------------------- 0.54.0: encrypted copies (bmpos/vault.py)
+   Envelope: MAGIC 'BMPOSENC1' | key id (8) | salt (16) | nonce (12) | AES-256-GCM ciphertext + tag.
+   Key: PBKDF2-HMAC-SHA256(passphrase, salt, 600,000) -> 40 bytes: the first 32 are the key, the last 8 the key id.
+   The key is kept in this browser as a CryptoKey that cannot be read back out (IndexedDB); the passphrase is not kept. */
+const VAULT = { MAGIC: new TextEncoder().encode('BMPOSENC1'), ITER: 600000, DB: 'bmpos-phone-keys' };
+function toBytes(x) { return typeof x === 'string' ? new TextEncoder().encode(x) : x instanceof Uint8Array ? x : new Uint8Array(x); }
+function isSealed(b) { return b.length > 61 && VAULT.MAGIC.every((v, i) => b[i] === v); }
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+function sealParts(b) { const m = VAULT.MAGIC.length; return { head: b.slice(0, m + 24), kid: b.slice(m, m + 8), salt: b.slice(m + 8, m + 24), nonce: b.slice(m + 24, m + 36), ct: b.slice(m + 36) }; }
+function keyDb() {
+  return new Promise((ok, bad) => { const r = indexedDB.open(VAULT.DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('keys'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+}
+async function keyGet(kid) {
+  try { const db = await keyDb(); return await new Promise(ok => { const q = db.transaction('keys').objectStore('keys').get(kid); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; }
+}
+async function keyPut(kid, v) {
+  try { const db = await keyDb(); await new Promise(ok => { const t = db.transaction('keys', 'readwrite'); t.objectStore('keys').put(v, kid); t.oncomplete = ok; t.onerror = ok; }); } catch (e) { /* kept for this visit only */ }
+}
+async function forgetKeys() { try { indexedDB.deleteDatabase(VAULT.DB); } catch (e) { /* none */ } PHONE.seal = null; }
+async function deriveKey(passphrase, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: VAULT.ITER }, base, 320));
+  const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { key, kid: bits.slice(32) };
+}
+function askPassphrase(again) {
+  return new Promise(ok => {
+    const box = document.createElement('div');
+    box.className = 'phpass';
+    box.innerHTML = '<div class="card form" role="dialog" aria-modal="true" aria-labelledby="phpH"><h2 id="phpH">Data passphrase</h2>' +
+      '<p>The laptop encrypts what it puts in your Google Drive. Type the data passphrase set on the laptop (Health and backups). It is asked for once on this phone.</p>' +
+      (again ? '<p class="bad" role="alert">That passphrase does not open the copy. Try again.</p>' : '') +
+      '<label>Passphrase<input type="password" id="phpIn" autocomplete="current-password"></label><p><button class="primary" id="phpGo">Open</button></p></div>';
+    document.body.appendChild(box);
+    const go = () => { const v = document.getElementById('phpIn').value; box.remove(); ok(v); };
+    document.getElementById('phpGo').onclick = go;
+    document.getElementById('phpIn').onkeydown = e => { if (e.key === 'Enter') go(); };
+    document.getElementById('phpIn').focus();
+  });
+}
+async function keyFor(parts) {
+  const id = hex(parts.kid);
+  let k = await keyGet(id), again = false;
+  while (!k) {
+    const pass = await askPassphrase(again);
+    const d = await deriveKey(pass, parts.salt);
+    if (hex(d.kid) === id) { k = { key: d.key, kid: parts.kid, salt: parts.salt }; await keyPut(id, k); } else again = true;
+  }
+  return k;
+}
+async function openSealed(bytes) {
+  const p = sealParts(bytes), k = await keyFor(p);
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: p.nonce, additionalData: p.head }, k.key, p.ct); } catch (e) { throw new Error('The copy in Google Drive is damaged. Press Sync now on the laptop.'); }
+  PHONE.seal = k;                                       // what the phone sends back is encrypted with the same key
+  return new TextDecoder().decode(plain);
+}
+async function sealBytes(bytes) {
+  const k = PHONE.seal; if (!k) return bytes;
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const head = new Uint8Array([...VAULT.MAGIC, ...k.kid, ...k.salt]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: head }, k.key, bytes));
+  return new Uint8Array([...head, ...nonce, ...ct]);
+}
+async function copyText(raw) { const b = toBytes(raw); return isSealed(b) ? openSealed(b) : new TextDecoder().decode(b); }
 
 function useCopy(text) {
   const c = JSON.parse(text);
@@ -90,7 +157,7 @@ const RealDrive = {
     const folder = await this.folder();
     const f = await dfind("'" + folder + "' in parents and appProperties has { key='bmpos' and value='copy' }");
     if (!f.length) throw new Error('The laptop has not made the phone copy yet. Update BMPropertyOS on the laptop to 0.53.0 or later and press Sync now on Home > Phone.');
-    return (await gfetch(DRIVE + '/' + f[0].id + '?alt=media')).text();
+    return new Uint8Array(await (await gfetch(DRIVE + '/' + f[0].id + '?alt=media')).arrayBuffer());
   },
   async inbox() {
     const folder = await this.folder();
@@ -112,11 +179,13 @@ const RealDrive = {
     const names = [];
     for (let i = 0; i < photos.length; i++) {
       const n = 'entry-' + entry.id + '-' + (i + 1) + '.jpg';
-      await this.upload(inbox, n, 'image/jpeg', photos[i]);
+      const b = PHONE.seal ? new Blob([await sealBytes(new Uint8Array(await photos[i].arrayBuffer()))], { type: 'application/octet-stream' }) : photos[i];
+      await this.upload(inbox, n, PHONE.seal ? 'application/octet-stream' : 'image/jpeg', b);
       names.push(n);
     }
     const e = Object.assign({}, entry, { photos: names });
-    await this.upload(inbox, 'entry-' + entry.id + '.json', 'application/json', new Blob([JSON.stringify(e)], { type: 'application/json' }));
+    const body = await sealBytes(new TextEncoder().encode(JSON.stringify(e)));
+    await this.upload(inbox, 'entry-' + entry.id + '.json', PHONE.seal ? 'application/octet-stream' : 'application/json', new Blob([body], { type: PHONE.seal ? 'application/octet-stream' : 'application/json' }));
     return true;
   },
   signIn: () => getToken(true),
@@ -126,9 +195,9 @@ PHONE.drive = window.PHONE_FAKE || RealDrive;          // the tests give a prete
 
 /* ---------------------------------------------------------------- the copy */
 async function refreshCopy() {
-  const text = await PHONE.drive.loadCopy();
-  useCopy(text);
-  await keepCopy(text);
+  const raw = toBytes(await PHONE.drive.loadCopy());
+  useCopy(await copyText(raw));
+  await keepCopy(raw);
   return PHONE.copy;
 }
 
@@ -174,7 +243,7 @@ PHONE.ready = new Promise(resolve => {
   const go = async () => {
     const kept = await keptCopy();
     if (kept) {
-      try { useCopy(kept); return resolve(); } catch (e) { await forgetCopy(); }
+      try { useCopy(await copyText(kept)); return resolve(); } catch (e) { await forgetCopy(); }
     }
     bootScreen('');
     const wire = () => {

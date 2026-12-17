@@ -380,6 +380,34 @@ function driveHtml(d) {
   return '<h4 style="margin:14px 0 4px">Second copy in Google Drive</h4><p>' + last + '</p><p class="muted small">Folder "' + esc(d.folder) + '" in your Google Drive. ' + esc(how) +
     ' Only the program\'s own files there can be seen or changed by it.</p>' + (isAdmin() && d.can_backup ? '<p><button id="driveBackup">Back up to Google Drive now</button></p>' : '');
 }
+/* 0.54.0: data protection (bmpos/vault.py) */
+function protHtml(p) {
+  if (!p) return '';
+  const bl = p.bitlocker || {};
+  const blPill = bl.ok === true ? '<span class="pill ok">BitLocker on</span>' : bl.ok === false ? '<span class="pill bad">BitLocker ' + esc(bl.state) + '</span>' : '<span class="pill warn">BitLocker not known</span>';
+  const ins = p.install || {};
+  const addon = p.addon ? '<span class="pill ok">Encryption add-on installed</span>' :
+    ins.state === 'running' ? '<span class="pill warn">Installing the add-on…</span>' :
+    '<span class="pill bad">Encryption add-on missing</span>' + (ins.state === 'failed' ? ' <span class="muted small">' + esc(ins.detail || '') + '</span>' : '');
+  const key = p.error ? '<span class="pill bad">' + esc(p.error) + '</span>' : p.set ? '<span class="pill ok">Files leaving this PC are encrypted</span> <span class="muted small">passphrase set ' + esc((p.set_at || '').replace('T', ' at ')) + '</span>' :
+    '<span class="pill warn">No data passphrase yet: Drive backups and the phone copy are not encrypted</span>';
+  const adm = isAdmin();
+  return '<div class="card" id="protCard"><h3>Data protection</h3>' +
+    '<p>' + blPill + ' <span class="muted small">' + esc(bl.detail || ('Drive ' + (bl.drive || '') + ': the database, kept documents and backups on this PC are encrypted by Windows.')) + '</span>' + (adm ? ' <button id="blAgain" class="small">Check again</button>' : '') + '</p>' +
+    '<p>' + addon + (adm && !p.addon && ins.state !== 'running' ? ' <button id="addonGo">Install the encryption add-on</button>' : '') + '</p>' +
+    '<p>' + key + '</p>' +
+    '<p class="muted small">Once a passphrase is set, the copies sent to Google Drive (daily backup, phone overview and phone copy) are encrypted with AES-256 using a key made from it. Your phone asks for the same passphrase once. This PC keeps the key, protected by your Windows sign-in, so you are not asked again here. Write the passphrase down somewhere safe: a Drive backup restored on a new PC needs it.</p>' +
+    (adm && p.addon ? '<div class="form" style="max-width:520px"><label>' + (p.set ? 'New data passphrase' : 'Data passphrase') + ' (at least ' + p.min_passphrase + ' characters)<input type="password" id="vp1" autocomplete="new-password"></label>' +
+      '<label>Type it again<input type="password" id="vp2" autocomplete="new-password"></label><p><button class="primary" id="vpSet">' + (p.set ? 'Change passphrase' : 'Set passphrase') + '</button>' +
+      (p.set ? ' <button id="vpTest">Test I remember it</button>' : '') + '</p></div>' : '') + '</div>';
+}
+function wireProt() {
+  const re = async (body, msg) => { try { const r = await api('POST', 'backups', body); if (msg) toast(msg(r)); render(); } catch (x) { toast(x.message, true); } };
+  const a = $('#blAgain'); if (a) a.onclick = () => re({ action: 'bitlocker' });
+  const g = $('#addonGo'); if (g) g.onclick = () => { g.disabled = true; re({ action: 'install_addon' }, () => 'Installing. This page shows when it has finished (press Check again or reopen it).'); };
+  const s = $('#vpSet'); if (s) s.onclick = () => re({ action: 'passphrase', passphrase: $('#vp1').value, again: $('#vp2').value }, () => 'Passphrase set. From now on, what goes to Google Drive is encrypted.');
+  const t = $('#vpTest'); if (t) t.onclick = async () => { try { const r = await api('POST', 'backups', { action: 'check_passphrase', passphrase: $('#vp1').value }); toast(r.right ? 'Yes, that is the current passphrase.' : 'No, that is not the current passphrase.', !r.right); } catch (x) { toast(x.message, true); } };
+}
 SCREEN_FN.diagnostics = async main => {
   const [d, b, a] = await Promise.all([api('GET', 'diagnostics'), api('GET', 'backups'), api('GET', 'audit')]);
   const kv = [['Version', d.version + ' (' + d.released + ')'], ['Running as', d.running_as], ['Python', d.python], ['System', d.platform],
@@ -389,9 +417,10 @@ SCREEN_FN.diagnostics = async main => {
     (isAdmin() ? '<p style="margin-top:12px"><button id="runChecks">Run checks now</button> <button id="copyDiag">Copy diagnostic report</button></p>' : '') + '<div id="checks"></div></div>' +
     '<div class="card"><h3>Backups</h3><p class="muted">Taken at every start (the latest ' + '30 kept by default), before every update, and when asked. Folder: <span class="mono">' + esc(b.folder) + '</span></p>' +
     (isAdmin() ? '<p><button id="mkBackup">Back up now</button></p>' : '') +
-    driveHtml(b.drive) +
+    driveHtml(b.drive) + (b.drive && b.drive.encrypted ? '<p class="muted small">The last Drive copy was encrypted.</p>' : '') +
     grid('backupGrid', [{ key: 'file', label: 'File', width: 420 }, { key: 'at', label: 'When', width: 170 }, { key: 'bytes', label: 'Size (KB)', width: 100, num: true, render: r => Math.round(r.bytes / 1024) }], b.backups.slice(0, 50)) + '</div>' +
-    '<div class="card"><h3>Audit log (latest 300)</h3>' + grid('auditGrid', [{ key: 'id', label: 'No.', width: 60, num: true }, { key: 'at', label: 'When', width: 160 }, { key: 'who', label: 'Who', width: 110 }, { key: 'action', label: 'What', width: 200 }, { key: 'detail', label: 'Detail', width: 400 }], a.entries) + '</div>';
+    protHtml(b.protection) + '<div class="card"><h3>Audit log (latest 300)</h3>' + grid('auditGrid', [{ key: 'id', label: 'No.', width: 60, num: true }, { key: 'at', label: 'When', width: 160 }, { key: 'who', label: 'Who', width: 110 }, { key: 'action', label: 'What', width: 200 }, { key: 'detail', label: 'Detail', width: 400 }], a.entries) + '</div>';
+  wireProt();
   const rc = $('#runChecks');
   if (rc) rc.onclick = async () => {
     rc.disabled = true; $('#checks').innerHTML = '<p class="muted">Checking…</p>';
