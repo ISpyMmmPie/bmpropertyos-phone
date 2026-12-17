@@ -7,12 +7,12 @@ const AREAS = [
   ['Home', ['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'mail']],
   ['Properties', ['properties', 'values', 'certs', 'renters', 'repairs', 'contacts']],
   ['Money', ['money', 'reconcile', 'suppliers', 'agents', 'loans', 'import', 'templates', 'drive', 'travel']],
-  ['Tax', ['owners', 'sa100', 'compare', 'pay', 'yearend', 'packs', 'rules']],
+  ['Tax', ['taxyear', 'owners', 'sa100', 'compare', 'pay', 'yearend', 'packs', 'rules']],
   ['Household and plans', ['wealth', 'retire', 'forecast', 'scenarios', 'planner']],
   ['Settings', ['settings', 'users', 'google', 'diagnostics', 'updates', 'history', 'intake', 'developer']],
 ];
 /* what the Everyday view shows: day-to-day tasks only. The Full view shows everything. */
-const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'money', 'reconcile', 'suppliers', 'agents', 'travel', 'owners', 'sa100', 'compare', 'wealth', 'settings', 'users']);
+const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'money', 'reconcile', 'suppliers', 'agents', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'wealth', 'settings', 'users']);
 
 /* plain names for the screens (the old name stays in the help where it differs) */
 const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',
@@ -30,6 +30,7 @@ const ICONS = {
   documents: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><circle cx="11.5" cy="13.5" r="2.5"/><path d="M13.3 15.3L16 18"/>',
   templates: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h3M13 12h3M8 16h8"/>',
   inbox: '<path d="M4 13l2.5-7.5h11L20 13v5.5H4z"/><path d="M4 13h4.5l1 2h5l1-2H20"/><path d="M12 3v7M9.5 7.5L12 10l2.5-2.5"/>',
+  taxyear: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 13l1.5 1.5L12 12M14 8h3M14 13h3M8 18h9"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
   progress: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5H12z"/>',
   checks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/>',
