@@ -58,6 +58,13 @@ function phoneChrome() {
   if (!veil) { veil = document.createElement('div'); veil.className = 'phveil'; document.body.appendChild(veil); veil.onclick = () => document.body.classList.remove('navopen'); }
   $$('.nav a[data-s]').forEach(a => a.addEventListener('click', () => document.body.classList.remove('navopen')));
   const so = $('#signOut'); if (so) so.textContent = 'Sign out of Google';
+  // the laptop and the phone app should be the same version: say so when they are not
+  const lv = PHONE.copy && PHONE.copy.app_version, pv = window.PHONE_BUILD;
+  if (lv && pv && lv !== pv && !$('#phVer')) {
+    const n = document.createElement('div'); n.id = 'phVer'; n.className = 'banner';
+    n.textContent = 'The laptop has BMPropertyOS ' + lv + ' and this phone app is ' + pv + '. Some screens may differ until the phone app is updated to match.';
+    const pg = $('.page'); if (pg) pg.insertBefore(n, pg.firstChild);
+  }
   // a row whose Open button is off the side of a narrow screen opens with a tap anywhere on it
   $$('#main tr').forEach(tr => {
     const b = tr.querySelector('[data-open], [data-prop], [data-stmt], [data-sup]');
