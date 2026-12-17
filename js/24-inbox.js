@@ -1,0 +1,179 @@
+/* 0.33.0: Add documents. One place to drop any file: the program keeps it, works out what it is, reads it, checks for
+   doubles and suggests what it belongs to (saying why). One card per document; nothing is recorded until "File it".
+   Server side: bmpos/docinbox.py. Everything happens on this PC. */
+SCREENS.splice(SCREENS.findIndex(s => s[0] === 'progress') + 1, 0, ['inbox', 'Add documents']);
+
+const IB = { d: null, open: {} };
+const ibPounds = p => p == null || p === '' ? '' : (p / 100).toFixed(2);
+const ibOpts = (list, v) => list.map(o => { const ov = Array.isArray(o) ? o[0] : o, ol = Array.isArray(o) ? o[1] : o;
+  return '<option value="' + esc(ov) + '"' + (String(ov) === String(v == null ? '' : v) ? ' selected' : '') + '>' + esc(ol) + '</option>'; }).join('');
+const ibField = (label, html, wide) => '<label class="gfield' + (wide ? ' wide' : '') + '"><span>' + esc(label) + '</span>' + html + '</label>';
+const ibIn = (n, v, type) => '<input name="' + n + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '"' + (n === 'amount' || n.endsWith('_p') ? ' inputmode="decimal"' : '') + '>';
+
+async function ibUpload(fileList) {
+  const files = [];
+  for (let i = 0; i < fileList.length; i++) {
+    if (fileList[i].size > 20 * 1024 * 1024) { toast(fileList[i].name + ' is over 20 MB: not added.', true); continue; }
+    files.push({ field: 'file' + i, filename: fileList[i].name, b64: await fileToB64(fileList[i]) });
+  }
+  if (!files.length) return;
+  toast('Reading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…');
+  try {
+    const r = await api('POST', 'docinbox', { action: 'add' }, files);
+    toast(r.added + ' added to the inbox.' + (r.refused.length ? ' Not added: ' + r.refused.join(' ') : ''), !!r.refused.length);
+  } catch (x) { toast(x.message, true); }
+  S.screen = 'inbox'; render();
+}
+
+function ibCard(it) {
+  const d = IB.d, f = it.figures || {}, s = it.suggest || {};
+  const kind = IB.open[it.id] && IB.open[it.id].kind || it.kind;
+  const action = (d.kinds[kind] || ['Other', 'document'])[1];
+  const pid = s.property_id || '';
+  const propSel = ibField('Property', '<select name="property_id">' + ibOpts([['', 'Choose…']].concat(d.properties.map(p => [p.id, p.name])), pid) + '</select>');
+  let body = ibField('What it is', '<select name="kind_of">' + ibOpts(Object.keys(d.kinds), kind) + '</select>');
+  if (action === 'pay') {
+    body += ibField('Whose', '<select name="person_id">' + ibOpts([['', 'Choose…']].concat(d.people.map(p => [p.id, p.name])), f.person_id) + '</select>') +
+      ibField('Kind', '<select name="pay_kind">' + ibOpts(d.pay_kinds, f.kind || kind) + '</select>') +
+      ibField('Employer', ibIn('employer', f.employer)) + ibField('Date paid', ibIn('date', f.date, 'date')) +
+      ibField('Taxable pay £', ibIn('amount_p', ibPounds(f.amount_p))) + ibField('Tax deducted £', ibIn('tax_p', ibPounds(f.tax_p)));
+  } else {
+    body += propSel;
+    if (action === 'bill') {
+      const cat = s.cat || '';
+      body += ibField('Supplier', ibIn('payee', f.supplier)) + ibField('Date', ibIn('date', f.date, 'date')) +
+        ibField('Amount £', ibIn('amount', ibPounds(f.total_p))) +
+        ibField('What it was for', '<select name="cat">' + ibOpts([['', 'Choose…']].concat(d.categories.map(c => [c.code, c.label])), cat) + '</select>');
+      if ((s.look_alike || []).length) body += '<div class="gfield wide"><span>Already recorded?</span>' + s.look_alike.map(e =>
+        '<label class="ibradio"><input type="radio" name="link_' + it.id + '" value="' + e.id + '"' + (e.has_doc ? ' disabled' : '') + '> ' +
+        esc(ukDate(e.date) + ' ' + pounds(e.amount_p) + ' ' + (e.payee || '')) + (e.has_doc ? ' (has a document already)' : ': this is that payment, link it and record nothing new') + '</label>').join('') +
+        '<label class="ibradio"><input type="radio" name="link_' + it.id + '" value="" checked> No: record a new payment</label></div>';
+    } else if (action === 'cert') {
+      const cs = d.certs.filter(c => !pid || c.property_id === +pid);
+      body += ibField('Reminder it renews', '<select name="cert_id">' + ibOpts([['', 'None: keep the document only']].concat(cs.map(c => [c.id, c.title])), s.cert_id) + '</select>') +
+        ibField('Done on', ibIn('date', f.date, 'date')) + ibField('Next due (only for a reminder typed by hand)', ibIn('new_due', '', 'date'));
+    } else {
+      body += ibField('Kind of document', '<select name="doc_kind">' + ibOpts(d.doc_kinds, (d.kinds[kind] || [])[0] || 'Other') + '</select>') +
+        ibField('Dated', ibIn('date', f.date, 'date')) + ibField('Title', ibIn('title', ''), true);
+      if (kind === 'Mortgage statement') {     /* 0.34.0: the balance can update the mortgage, only when ticked */
+        const ms = d.mortgages.filter(m => !pid || m.property_id === +pid);
+        body += ibField('Mortgage', '<select name="mortgage_id">' + ibOpts([['', 'Choose…']].concat(ms.map(m => [m.id, m.name])), s.mortgage_id) + '</select>') +
+          ibField('Balance owed £', ibIn('balance', ibPounds(f.balance_p))) + ibField('Balance on', ibIn('balance_date', f.balance_date || f.date, 'date')) +
+          '<label class="gfield wide ibtick"><input type="checkbox" name="update_balance"> Also update the mortgage to this balance (it can be put back from History)</label>';
+      }
+    }
+  }
+  const facts = [];
+  if (f.total_p) facts.push('Total ' + pounds(f.total_p));
+  if (f.number) facts.push('No. ' + f.number);
+  if (f.statement_no) facts.push('Statement ' + f.statement_no + (f.closing_p != null ? ', closing ' + pounds(f.closing_p) : ''));
+  if (f.amount_p) facts.push('Taxable pay ' + pounds(f.amount_p));
+  if (f.scheme) facts.push(f.scheme);
+  if (f.balance_p != null) facts.push('Balance ' + pounds(f.balance_p));
+  if (f.interest_p != null) facts.push('Interest ' + pounds(f.interest_p));
+  if (f.payment_p != null) facts.push('Monthly payment ' + pounds(f.payment_p));
+  if (f.closing_p != null && !f.statement_no) facts.push('Closing balance ' + pounds(f.closing_p));
+  if (f.rate_pct) facts.push('Rate ' + f.rate_pct + '%');
+  if (f.date && !f.total_p) facts.push('Dated ' + ukDate(f.date));
+  if (s.tax_year) facts.push('Tax year ' + s.tax_year);
+  const isPhoto = (it.mime || '').startsWith('image/');
+  return '<div class="card ibcard" data-id="' + it.id + '"><div class="ibl">' +
+    (isPhoto ? '<div class="ibphoto" data-photo="' + it.id + '">Loading the photo…</div>' : '<pre class="ibtext">' + esc(it.preview || 'No text could be read from this file.') + '</pre>') +
+    '<p><button data-ibview="' + it.id + '">View</button> ' + (window.bmpos ? '<button data-open="' + it.id + '">Open on this PC</button>' : '') + '</p></div><div class="ibr">' +
+    '<div class="ibhead"><b>' + esc(it.name) + '</b><span class="pill">' + esc(kind) + '</span></div>' +
+    (facts.length ? '<div class="muted small">Read from it: ' + esc(facts.join(' · ')) + '</div>' : (kind === 'Photo or scan' ? '<div class="muted small">A photo or scan with no words that could be read, so type in what matters.</div>' : '')) +
+    (f.ocr ? '<div class="gnote warnnote">Read from a scan or photo: text recognition can misread a figure, so check each one against the file.</div>' : '') +
+    (f.template ? '<div class="gnote">Read with your template "' + esc(f.template) + '".</div>' : '') +
+    ((s.why || []).length ? '<div class="gnote">Suggested because ' + esc(s.why.join('; ')) + '.</div>' : '') +
+    ((f.notes || []).length ? '<div class="muted small">' + esc([].concat(f.notes).join(' ')) + '</div>' : '') +
+    '<div class="gfields showmore">' + body + ibField('Reason (for History)', ibIn('reason', ''), true) + '</div>' +
+    '<p class="muted" data-msg="' + it.id + '"></p><div class="row"><button class="primary" data-file="' + it.id + '">File it</button><button data-leave="' + it.id + '">Leave out</button>' +
+    (isAdmin() ? '<button data-reread="' + it.id + '" title="Read it again, for example after teaching a template">Read again</button>' : '') +
+    (kind !== 'Photo or scan' && action !== 'pay' && isAdmin() ? '<button data-teach="' + it.id + '" title="Click the figures on this document and say what each is; documents in the same layout are then read for you">Teach it this layout</button>' : '') +
+    '</div></div></div>';
+}
+
+SCREEN_FN.inbox = async main => {
+  const d = IB.d = await api('GET', 'docinbox');
+  main.innerHTML = '<div class="hero"><div><h1>Add documents</h1><div class="sub">Drop any bill, statement, certificate, payslip, agreement or photo here. ' +
+    'The program works out what it is, reads it and suggests where it belongs; you check each card and file it.</div></div></div>' +
+    (isAdmin() ? '<label class="ibdrop" id="ibDrop"><input type="file" id="ibFile" multiple accept=".pdf,image/*" hidden>' +
+      '<b>Drop files here</b><span>or click to choose them (PDFs and photos, up to 20 MB each). Everything stays on this PC.</span></label>' : '') +
+    '<h2>Waiting <span class="muted small">' + d.waiting.length + '</span></h2>' +
+    (d.waiting.length ? d.waiting.map(ibCard).join('') : '<p class="muted">Nothing waiting.</p>') +
+    (d.done.length ? '<div class="card"><h2>Recently dealt with</h2>' + d.done.map(r => '<div class="missrow"><span>' + esc(r.name) + ' <span class="muted small">' +
+      esc(r.kind + ' · ' + (r.status === 'filed' ? 'filed' : 'left out') + (r.reason ? ': ' + r.reason : '')) + '</span></span>' +
+      (r.status === 'left_out' && isAdmin() ? '<button data-back="' + r.id + '">Put back</button>' : '') + '</div>').join('') + '</div>' : '');
+
+  const drop = $('#ibDrop', main);
+  if (drop) {
+    $('#ibFile', main).onchange = e => ibUpload(e.target.files);
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', e => ibUpload(e.dataTransfer.files));
+  }
+  $$('[data-photo]', main).forEach(async el => {
+    try { const r = await api('GET', 'docinbox?photo=' + el.dataset.photo); el.innerHTML = '<img alt="" src="data:' + r.mime + ';base64,' + r.b64 + '">'; }
+    catch (x) { el.textContent = x.message; }
+  });
+  $$('[data-ibview]', main).forEach(b => { b.onclick = () => viewDoc(null, +b.dataset.ibview); });
+  $$('[data-open]', main).forEach(b => { b.onclick = async () => { try { await api('POST', 'docinbox', { action: 'open', id: +b.dataset.open }); } catch (x) { toast(x.message, true); } }; });
+  SCREEN_FN.inbox.wire(main);
+
+  $$('[data-back]', main).forEach(b => { b.onclick = async () => {
+    try { await api('POST', 'docinbox', { action: 'put_back', id: +b.dataset.back, reason: 'put back' }); render(); } catch (x) { toast(x.message, true); }
+  }; });
+};
+
+SCREEN_FN.inbox.wire = main => {
+  const d = IB.d;
+  $$('.ibcard select[name="kind_of"]', main).forEach(sel => { if (sel._w) return; sel._w = 1; sel.onchange = () => {
+    const card = sel.closest('.ibcard'), id = +card.dataset.id;
+    IB.open[id] = { kind: sel.value };
+    card.outerHTML = ibCard(d.waiting.find(w => w.id === id));
+    SCREEN_FN.inbox.wire(main);
+  }; });
+  $$('[data-file]', main).forEach(b => { if (b._w) return; b._w = 1; b.onclick = async () => {
+    const card = b.closest('.ibcard'), id = +b.dataset.file, it = d.waiting.find(w => w.id === id);
+    const val = n => { const e = $('[name="' + n + '"]', card); return e ? e.value : ''; };
+    const kind = val('kind_of'), action = (d.kinds[kind] || ['Other', 'document'])[1];
+    const v = { action, property_id: val('property_id'), date: val('date') };
+    if (action === 'bill') {
+      const link = $('input[name="link_' + id + '"]:checked', card);
+      Object.assign(v, { payee: val('payee'), amount: val('amount'), cat: val('cat'), link_entry_id: link ? link.value : '' });
+      if (!v.link_entry_id && !v.cat) { $('[data-msg="' + id + '"]', card).textContent = 'Choose what it was for.'; return; }
+    } else if (action === 'cert') Object.assign(v, { cert_id: val('cert_id'), new_due: val('new_due'), kind: (d.kinds[kind] || [])[0] });
+    else if (action === 'pay') Object.assign(v, { person_id: val('person_id'), kind: val('pay_kind'), employer: val('employer'), amount_p: val('amount_p'), tax_p: val('tax_p') });
+    else Object.assign(v, { kind: val('doc_kind'), title: val('title') });
+    if (kind === 'Mortgage statement') {
+      Object.assign(v, { mortgage_id: val('mortgage_id'), balance: val('balance'), balance_date: val('balance_date') });
+      const tick = $('[name="update_balance"]', card);
+      if (tick && tick.checked) {
+        if (!v.mortgage_id) { $('[data-msg="' + id + '"]', card).textContent = 'Choose the mortgage to update.'; return; }
+        v.update_balance = 'yes';
+      }
+    }
+    if (action !== 'pay' && !v.property_id) { $('[data-msg="' + id + '"]', card).textContent = 'Choose the property.'; return; }
+    try {
+      const r = await api('POST', 'docinbox', { action: 'file', id, values: v, reason: val('reason') || ('checked: ' + it.name) });
+      toast('Filed: ' + r.made.length + ' record' + (r.made.length === 1 ? '' : 's') + ' (can be put back from History of changes).');
+      delete IB.open[id]; render();
+    } catch (x) { $('[data-msg="' + id + '"]', card).textContent = x.message; }
+  }; });
+  $$('[data-teach]', main).forEach(b => { if (b._w) return; b._w = 1; b.onclick = () => teachLayout(+b.dataset.teach); });
+  $$('[data-reread]', main).forEach(b => { if (b._w) return; b._w = 1; b.onclick = async () => {
+    try { await api('POST', 'docinbox', { action: 'reread', id: +b.dataset.reread }); delete IB.open[+b.dataset.reread]; toast('Read again.'); render(); } catch (x) { toast(x.message, true); }
+  }; });
+  $$('[data-leave]', main).forEach(b => { if (b._w) return; b._w = 1; b.onclick = async () => {
+    const card = b.closest('.ibcard'), id = +b.dataset.leave;
+    const reason = ($('[name="reason"]', card) || {}).value || '';
+    try { await api('POST', 'docinbox', { action: 'leave', id, reason: reason || 'not needed' }); render(); } catch (x) { $('[data-msg="' + id + '"]', card).textContent = x.message; }
+  }; });
+};
+
+/* the + Add chooser gains "Documents" first; the count of documents waiting shows in the menu */
+GUIDE_LIST.unshift(['documents', 'Documents', 'Bills, statements, certificates, payslips, photos: dropped in and read for you']);
+(function () {
+  const run = runGuide;
+  runGuide = async (kind, preset) => { if (kind === 'documents') { $('#modal').hidden = true; $('#modal').innerHTML = ''; S.screen = 'inbox'; return render(); } return run(kind, preset); };
+})();
