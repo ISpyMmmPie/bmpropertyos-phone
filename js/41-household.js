@@ -96,7 +96,9 @@ function hhBillFields(d, b) {
   b = b || {};
   return [{ name: 'name', label: 'Bill (for example Council tax)', required: true, value: b.name },
     { name: 'category', label: 'Category', type: 'select', opts: d.cats, value: b.category },
-    { name: 'amount_p', label: 'Usual amount each time (£)', required: true, value: b.amount_p != null ? poundsRaw(b.amount_p) : '' },
+    { name: 'pay_method', label: 'Paid by', type: 'select', opts: d.methods || ['Direct debit'], value: b.pay_method || 'Direct debit',
+      help: 'Direct debit or standing order: a fixed amount (use "Amount changes" when it goes up). Variable: worked out from the bills you file for it.' },
+    { name: 'amount_p', label: 'Usual amount each time (£) (for a variable bill, a first estimate)', required: true, value: b.typed_p != null ? poundsRaw(b.typed_p) : (b.amount_p != null ? poundsRaw(b.amount_p) : '') },
     { name: 'frequency', label: 'How often', type: 'select', opts: d.freqs, value: b.frequency || 'Monthly' },
     { name: 'day', label: 'Day of the month it goes out', value: b.day || '' },
     { name: 'payee_match', label: 'Shows on the statement as (words in the payee)', value: b.payee_match || '', help: 'So the program can suggest this bill for the bank lines.' },
@@ -118,12 +120,17 @@ SCREEN_FN.hhbills = async main => {
     d.per_person.map(p => '<div class="tile"><div class="muted">' + esc(p.name) + '\'s part a month</div><div class="big">' + esc(pounds(p.monthly_p)) + '</div><div class="muted small">Own bills plus half the joint ones</div></div>').join('') + '</div>';
   h += '<div class="card">' + (d.bills.length ? '<table class="grid"><thead><tr><th>Bill</th><th>Day</th><th class="num">Usual</th><th>How often</th><th class="num">A month</th><th class="num">A year</th><th>Whose</th><th>Last paid</th><th>Renews</th><th></th></tr></thead><tbody>' +
     Object.keys(byCat).map(c => '<tr class="grouprow"><td colspan="10"><b>' + esc(c) + '</b> <span class="muted">' + esc(pounds(byCat[c].reduce((s, b) => s + b.share_p, 0))) + ' a month</span></td></tr>' +
-      byCat[c].map(b => '<tr><td>' + recLink('hh_bill', b.id, b.name) + (b.payee_match ? '<div class="muted small">“' + esc(b.payee_match) + '”</div>' : '') + '</td><td>' + (b.day || '') + '</td><td class="num">' + esc(pounds(b.amount_p)) + '</td><td>' + esc(b.frequency) + '</td>' +
+      byCat[c].map(b => '<tr><td>' + recLink('hh_bill', b.id, b.name) + (b.payee_match ? '<div class="muted small">“' + esc(b.payee_match) + '”</div>' : '') + '</td><td>' + (b.day || '') + '</td><td class="num">' + esc(pounds(b.amount_p)) +
+        '<div class="muted small" title="' + esc(b.amount_how) + '">' + esc(b.pay_method) + (b.amount_basis === 'estimate' ? ' · estimate' : '') + '</div>' +
+        (b.changes.length ? '<div class="muted small">' + b.changes.slice(-2).map(c => esc(pounds(c.amount_p)) + ' from ' + ukDate(c.from_date)).join(', ') + '</div>' : '') +
+        '</td><td>' + esc(b.frequency) + '</td>' +
         '<td class="num">' + esc(pounds(b.share_p)) + '</td><td class="num">' + esc(pounds(b.yearly_p)) + '</td><td>' + esc(b.whose) + '</td>' +
         '<td>' + (b.last_date ? ukDate(b.last_date) + ' ' + esc(pounds(b.last_p)) + (b.change_p ? ' <span class="' + (b.change_p > 0 ? 'bad-text' : 'ok-text') + ' small">' + (b.change_p > 0 ? '+' : '−') + esc(pounds(Math.abs(b.change_p))) + '</span>' : '') : '<span class="muted">Not seen</span>') + '</td>' +
-        '<td>' + (b.renews_on ? ukDate(b.renews_on) : '') + '</td><td class="nowrap">' + (isAdmin() ? '<button class="small" data-hhed="' + b.id + '">Change</button> <button class="small" data-hhend="' + b.id + '">Ended</button>' : '') + '</td></tr>').join('')).join('') +
+        '<td>' + (b.renews_on ? ukDate(b.renews_on) : '') + '</td><td class="hhacts">' + (isAdmin() ? '<button class="small" data-hhed="' + b.id + '">Change</button> ' + (b.pay_method === 'Variable (from the bills filed)' ? '' : '<button class="small" data-hhup="' + b.id + '" title="The amount changes from a date, for example the yearly rise">Amount changes</button> ') + '<button class="small" data-hhend="' + b.id + '">Ended</button>' : '') + '</td></tr>').join('')).join('') +
     '</tbody></table>' : '<p>No bills yet. Add each regular payment (mortgage, council tax, energy, water, phone, insurance, subscriptions) with the words it shows as on the statement, and the program will suggest it on the bank lines.</p>') +
-    '<p class="muted small">A month: weekly × 52 ÷ 12, every 4 weeks × 13 ÷ 12, yearly ÷ 12. In a person\'s view, joint bills count half.</p></div>';
+    '<p class="muted small">A month: weekly × 52 ÷ 12, every 4 weeks × 13 ÷ 12, yearly ÷ 12. In a person\'s view, joint bills count half. ' +
+    'Direct debits and standing orders use the amount in force that month (after any Amount changes); a variable bill uses the average of the last three bills filed for it (drop them on the bill).</p></div>';
+  h += hhPayingIn(d);
   main.innerHTML = h;
   hhWireHead(main);
   const add = $('#hhAdd');
@@ -139,6 +146,17 @@ SCREEN_FN.hhbills = async main => {
     const reason = v.reason; delete v.reason;
     try { await api('POST', 'record', { action: 'update', table: 'hh_bill', id: b.id, values: v, reason }); toast('Saved. It can be put back from the History of changes.'); render(); } catch (x) { toast(x.message, true); }
   }; });
+  $$('[data-hhup]', main).forEach(btn => { btn.onclick = async () => {
+    const b = d.bills.find(x => x.id === +btn.dataset.hhup);
+    const v = await ask(b.name + ': the amount changes', 'From this date the bill is the new amount; months before keep the old one. ' +
+      (b.changes.length ? 'Changes so far: ' + b.changes.map(c => pounds(c.amount_p) + ' from ' + ukDate(c.from_date)).join(', ') + '.' : ''), [
+      { name: 'from_date', label: 'From (dd/mm/yyyy)', required: true }, { name: 'amount_p', label: 'New amount each time (£)', required: true },
+      { name: 'notes', label: 'Why (for example the yearly rise)', value: 'Price rise' }], 'Save');
+    if (!v) return;
+    try { await api('POST', 'record', { action: 'add', table: 'hh_bill_amount', values: Object.assign({ bill_id: b.id }, v), reason: v.notes || 'amount changed' }); toast('Saved. It can be put back from the History of changes.'); render(); }
+    catch (x) { toast(x.message, true); }
+  }; });
+  hhWirePayingIn(main, d);
   $$('[data-hhend]', main).forEach(btn => { btn.onclick = async () => {
     const b = d.bills.find(x => x.id === +btn.dataset.hhend);
     const v = await ask(b.name + ' has ended', 'It stays in the History and in the months it was paid.', [{ name: 'ends_on', label: 'Ended on (dd/mm/yyyy)', required: true }, { name: 'reason', label: 'Reason', required: true, value: 'Cancelled' }], 'Save');
@@ -187,3 +205,42 @@ SCREEN_FN.hhspend = async main => {
     try { await api('POST', 'household', { action: 'uncategorise', line: +btn.dataset.hhun, reason: 'category taken off' }); render(); } catch (x) { toast(x.message, true); }
   }; });
 };
+
+/* 0.60.0: who pays in. What each person pays into the household account (share of the bills, buffer) against their part
+   of the bills, what is left over each month, and the savings paid in each month (Wealth > what you own). */
+function hhPayingIn(d) {
+  const p = d.paying_in || { rows: [], per_person: [], savings: [] };
+  let h = '<div class="card"><div class="row between"><h3>Who pays in</h3>' + (isAdmin() ? '<button id="hhCAdd">Add a payment in</button>' : '') + '</div>';
+  if (p.per_person.length) h += '<div class="tiles">' + p.per_person.map(x => '<div class="tile"><div class="muted">' + esc(x.name) + ' pays in a month</div><div class="big">' + esc(pounds(x.pays_in_p)) + '</div>' +
+    '<div class="muted small">Part of the bills ' + esc(pounds(x.bills_p)) + (x.buffer_p ? ' · buffer ' + esc(pounds(x.buffer_p)) : '') + '</div>' +
+    '<div class="small ' + (x.left_p < 0 ? 'bad-text' : 'ok-text') + '">' + (x.left_p < 0 ? 'Short by ' + esc(pounds(-x.left_p)) : 'Left over ' + esc(pounds(x.left_p))) + ' a month</div></div>').join('') + '</div>';
+  h += p.rows.length ? '<table class="grid"><thead><tr><th>Who</th><th>For</th><th class="num">Amount</th><th>How often</th><th>Day</th><th>Into</th><th>From</th><th></th></tr></thead><tbody>' +
+    p.rows.map(c => '<tr><td>' + recLink('person', c.person_id, c.person) + '</td><td>' + recLink('hh_contribution', c.id, c.kind) + (c.notes ? '<div class="muted small">' + esc(c.notes) + '</div>' : '') + '</td><td class="num">' + esc(pounds(c.amount_p)) +
+      '</td><td>' + esc(c.frequency) + '</td><td>' + (c.day || '') + '</td><td>' + (c.account_id ? recLink('bank_account', c.account_id, c.account) : '') + '</td><td>' + (c.from_date ? ukDate(c.from_date) : '') + '</td><td class="nowrap">' +
+      (isAdmin() ? '<button class="small" data-hhcstop="' + c.id + '">Stopped</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
+    : '<p class="muted">Add what each of you pays into the household account each month (your share of the bills, and any buffer), and the program shows what is left over or short.</p>';
+  if (p.savings.length) h += '<h3>Savings paid in each month <span class="muted small">' + esc(pounds(p.savings_p)) + '</span></h3><table class="grid"><tbody>' +
+    p.savings.map(s => '<tr><td>' + recLink('holding', s.id, s.name) + '<div class="muted small">' + esc([s.provider, s.person].filter(Boolean).join(' · ')) + '</div></td><td class="num">' + esc(pounds(s.monthly_p)) + ' a month</td><td class="num">' +
+      (s.value_p != null ? esc(pounds(s.value_p)) + (s.valued_on ? ' <span class="muted small">on ' + ukDate(s.valued_on) + '</span>' : '') : '') + '</td><td>' + (s.rate_pct ? esc(s.rate_pct) + '%' : '') + '</td><td>' +
+      (s.account_id ? 'from ' + recLink('bank_account', s.account_id, s.account) : '') + '</td></tr>').join('') + '</tbody></table>';
+  return h + '</div>';
+}
+
+function hhWirePayingIn(main, d) {
+  const add = $('#hhCAdd');
+  if (add) add.onclick = async () => {
+    const v = await ask('Add a payment in', 'Money one of you pays into a household account each month: your share of the bills, a buffer, or savings.', [
+      { name: 'person_id', label: 'Who pays it', type: 'select', opts: d.people.map(p => [p.id, p.name]) },
+      { name: 'kind', label: 'What it is for', type: 'select', opts: d.contrib_kinds },
+      { name: 'amount_p', label: 'Amount each time (£)', required: true }, { name: 'frequency', label: 'How often', type: 'select', opts: d.freqs, value: 'Monthly' },
+      { name: 'day', label: 'Day of the month' }, { name: 'account_id', label: 'Into', type: 'select', opts: [['', 'Not set']].concat(d.accounts.map(a => [a.id, a.name])) },
+      { name: 'from_date', label: 'From (dd/mm/yyyy)' }, { name: 'notes', label: 'Notes' }], 'Add');
+    if (!v) return;
+    try { await api('POST', 'record', { action: 'add', table: 'hh_contribution', values: v, reason: 'payment in added' }); toast('Added.'); render(); } catch (x) { toast(x.message, true); }
+  };
+  $$('[data-hhcstop]', main).forEach(btn => { btn.onclick = async () => {
+    const v = await ask('This payment in has stopped', 'It stays in the History.', [{ name: 'ends_on', label: 'Stopped on (dd/mm/yyyy)', required: true }, { name: 'reason', label: 'Reason', required: true }], 'Save');
+    if (!v) return;
+    try { await api('POST', 'record', { action: 'update', table: 'hh_contribution', id: +btn.dataset.hhcstop, values: { ends_on: v.ends_on }, reason: v.reason }); toast('Saved.'); render(); } catch (x) { toast(x.message, true); }
+  }; });
+}

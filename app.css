@@ -528,3 +528,5 @@ a.reclink:hover{text-decoration:underline}
 #recPanel .recgroup li{margin:2px 0}
 #recPanel .card.docpanel{box-shadow:none;border:1px solid #e3e8ec;margin-top:14px;padding:10px}
 @media print{#recPanel{display:none}}
+.hhacts{min-width:120px}
+.hhacts button{margin:1px 0;display:block;width:100%}
