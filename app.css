@@ -492,3 +492,24 @@ body[data-section] .navsechead { border-left: 4px solid var(--sec2); margin-left
 .navsecwhat { font-size: 11.5px; color: #8aa3b5; padding: 0 22px 8px 26px; line-height: 1.35; }
 .navsep { height: 1px; background: rgba(255,255,255,.08); margin: 10px 14px; }
 @media print { .secbar { display: none; } }
+
+/* 0.57.0 Household and Running Costs (js/41-household.js) */
+.ok-text { color: var(--ok); }
+.nowrap { white-space: nowrap; }
+tr.grouprow td { background: var(--secbg, var(--bg)); }
+.hhmonth { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.15); border-radius: 10px; padding: 3px 6px; color: #fff; }
+.hhmonth b { min-width: 130px; text-align: center; }
+.hhmonth button { background: transparent; color: #fff; border: 0; font-size: 18px; padding: 0 8px; cursor: pointer; }
+.hhviews { margin: 0; background: rgba(255,255,255,.15); }
+.hhviews button { color: #fff; padding: 5px 12px; white-space: nowrap; }
+.hhviews button.on { color: var(--sec); }
+.hhbar { margin: 10px 0 12px; }
+.hhtrack { position: relative; height: 9px; background: var(--bg); border-radius: 5px; margin-top: 4px; }
+.hhtrack span { display: block; height: 100%; border-radius: 5px; background: var(--sec, var(--brand2)); }
+.hhtrack span.over { background: var(--bad); }
+.hhtrack i { position: absolute; top: -3px; width: 2px; height: 15px; background: var(--ink); opacity: .55; }
+.hhlook { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.hhlook:last-of-type { border-bottom: 0; }
+.hhli { width: 24px; height: 24px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: var(--secbg, var(--bg)); color: var(--sec, var(--brand)); }
+.hhlook.over .hhli, .hhlook.rise .hhli { background: var(--badbg); color: var(--bad); }
+.hhlook.save .hhli { background: #e5f3ec; color: var(--ok); }
