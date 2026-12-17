@@ -37,6 +37,10 @@ function ibCard(it) {
       ibField('Kind', '<select name="pay_kind">' + ibOpts(d.pay_kinds, f.kind || kind) + '</select>') +
       ibField('Employer', ibIn('employer', f.employer)) + ibField('Date paid', ibIn('date', f.date, 'date')) +
       ibField('Taxable pay £', ibIn('amount_p', ibPounds(f.amount_p))) + ibField('Tax deducted £', ibIn('tax_p', ibPounds(f.tax_p)));
+  } else if (action === 'bank') {     /* 0.58.0: a bank statement's lines go into a bank account */
+    body += ibField('Bring its lines into', '<select name="account_id">' + ibOpts([['', d.accounts.length ? 'Choose…' : 'Add a bank account first (Bank imports)']].concat(d.accounts.map(a => [a.id, a.name])), s.account_id) + '</select>') +
+      ibField('Also keep it with a property\'s documents (optional)', '<select name="property_id">' + ibOpts([['', 'No']].concat(d.properties.map(p => [p.id, p.name])), '') + '</select>') +
+      '<input type="hidden" name="doc_kind" value="Other"><input type="hidden" name="date" value="' + esc(f.date || '') + '">';
   } else {
     body += propSel;
     if (action === 'bill') {
@@ -64,6 +68,9 @@ function ibCard(it) {
     }
   }
   const facts = [];
+  if (f.lines_n) facts.push((f.bank ? f.bank + ' ' : '') + 'statement' + (f.last4 ? ' ending ' + f.last4 : '') +
+    (f.period_from ? ', ' + ukDate(f.period_from) + ' to ' + ukDate(f.period_to) : '') + ', ' + f.lines_n + ' transaction' + (f.lines_n === 1 ? '' : 's') +
+    ', money in ' + pounds(f.in_p) + ', money out ' + pounds(f.out_p));
   if (f.total_p) facts.push('Total ' + pounds(f.total_p));
   if (f.number) facts.push('No. ' + f.number);
   if (f.statement_no) facts.push('Statement ' + f.statement_no + (f.closing_p != null ? ', closing ' + pounds(f.closing_p) : ''));
@@ -74,7 +81,7 @@ function ibCard(it) {
   if (f.payment_p != null) facts.push('Monthly payment ' + pounds(f.payment_p));
   if (f.closing_p != null && !f.statement_no) facts.push('Closing balance ' + pounds(f.closing_p));
   if (f.rate_pct) facts.push('Rate ' + f.rate_pct + '%');
-  if (f.date && !f.total_p) facts.push('Dated ' + ukDate(f.date));
+  if (f.date && !f.total_p && !f.lines_n) facts.push('Dated ' + ukDate(f.date));
   if (s.tax_year) facts.push('Tax year ' + s.tax_year);
   const isPhoto = (it.mime || '').startsWith('image/');
   return '<div class="card ibcard" data-id="' + it.id + '"><div class="ibl">' +
@@ -85,6 +92,9 @@ function ibCard(it) {
     (f.ocr ? '<div class="gnote warnnote">Read from a scan or photo: text recognition can misread a figure, so check each one against the file.</div>' : '') +
     (f.template ? '<div class="gnote">Read with your template "' + esc(f.template) + '".</div>' : '') +
     ((s.why || []).length ? '<div class="gnote">Suggested because ' + esc(s.why.join('; ')) + '.</div>' : '') +
+    (f.bank_error ? '<div class="gnote warnnote">' + esc(f.bank_error) + '</div>' : '') +
+    ((f.problems || []).length ? '<div class="gnote warnnote">The balance check did not agree on: ' + esc(f.problems.join(' ')) + ' Check these lines in Reconcile after bringing it in.</div>' : '') +
+    (f.corrected ? '<div class="gnote">' + f.corrected + ' line' + (f.corrected === 1 ? ' was' : 's were') + ' turned round (money in / out) so the balance agrees.</div>' : '') +
     ((f.notes || []).length ? '<div class="muted small">' + esc([].concat(f.notes).join(' ')) + '</div>' : '') +
     '<div class="gfields showmore">' + body + ibField('Reason (for History)', ibIn('reason', ''), true) + '</div>' +
     '<p class="muted" data-msg="' + it.id + '"></p><div class="row"><button class="primary" data-file="' + it.id + '">File it</button><button data-leave="' + it.id + '">Leave out</button>' +
@@ -144,7 +154,10 @@ SCREEN_FN.inbox.wire = main => {
       if (!v.link_entry_id && !v.cat) { $('[data-msg="' + id + '"]', card).textContent = 'Choose what it was for.'; return; }
     } else if (action === 'cert') Object.assign(v, { cert_id: val('cert_id'), new_due: val('new_due'), kind: (d.kinds[kind] || [])[0] });
     else if (action === 'pay') Object.assign(v, { person_id: val('person_id'), kind: val('pay_kind'), employer: val('employer'), amount_p: val('amount_p'), tax_p: val('tax_p') });
-    else Object.assign(v, { kind: val('doc_kind'), title: val('title') });
+    else if (action === 'bank') {
+      Object.assign(v, { account_id: val('account_id'), kind: 'Other', title: '' });
+      if (!v.account_id) { $('[data-msg="' + id + '"]', card).textContent = 'Choose the bank account.'; return; }
+    } else Object.assign(v, { kind: val('doc_kind'), title: val('title') });
     if (kind === 'Mortgage statement') {
       Object.assign(v, { mortgage_id: val('mortgage_id'), balance: val('balance'), balance_date: val('balance_date') });
       const tick = $('[name="update_balance"]', card);
@@ -153,7 +166,7 @@ SCREEN_FN.inbox.wire = main => {
         v.update_balance = 'yes';
       }
     }
-    if (action !== 'pay' && !v.property_id) { $('[data-msg="' + id + '"]', card).textContent = 'Choose the property.'; return; }
+    if (action !== 'pay' && action !== 'bank' && !v.property_id) { $('[data-msg="' + id + '"]', card).textContent = 'Choose the property.'; return; }
     try {
       const r = await api('POST', 'docinbox', { action: 'file', id, values: v, reason: val('reason') || ('checked: ' + it.name) });
       toast('Filed: ' + r.made.length + ' record' + (r.made.length === 1 ? '' : 's') + ' (can be put back from History of changes).');

@@ -19,7 +19,7 @@ function hhHead(title, sub, d, right) {
   return '<div class="hero"><div><div class="sub">' + esc(sub) + '</div><h1>' + esc(title) + '</h1></div><div class="row">' +
     '<div class="hhmonth"><button id="hhPrev" aria-label="Month before">‹</button><b>' + esc(hhMonthName(d.month)) + '</b><button id="hhNext" aria-label="Month after">›</button></div>' +
     '<div class="viewswitch hhviews" role="group" aria-label="Whose">' + views.map(v => '<button data-hhv="' + esc(v[0]) + '" class="' + (HH.view === v[0] ? 'on' : '') + '">' + esc(v[1]) + '</button>').join('') + '</div>' +
-    (right || '') + '</div></div>';
+    (right || '') + (isAdmin() ? '<button data-go="inbox" title="Drop a bank statement PDF: its lines are read and brought into the account you choose">Add a statement</button>' : '') + '</div></div>';
 }
 
 function hhWireHead(main) {
@@ -44,7 +44,7 @@ SCREEN_FN.household = async main => {
       .map(t => '<div class="tile"><div class="muted">' + esc(t[0]) + '</div><div class="big">' + esc(t[1]) + '</div><div class="muted small">' + esc(t[2]) + '</div></div>').join('') + '</div>';
   if (d.todo) h += '<div class="warnbox">' + d.todo + ' bank line' + (d.todo === 1 ? '' : 's') + ' in ' + esc(hhMonthName(d.month)) + ' still need a category (' + esc(pounds(d.todo_out_p)) + ' out), so the figures above leave them out. ' +
     '<button data-go="hhspend" class="primary">Categorise them</button></div>';
-  if (!d.lines) h += '<div class="card"><p>No household bank lines for ' + esc(hhMonthName(d.month)) + ' yet. Bring in a statement on <a data-go="import">Bank imports</a> for a personal or joint account ' +
+  if (!d.lines) h += '<div class="card"><p>No household bank lines for ' + esc(hhMonthName(d.month)) + ' yet. Drop a statement PDF on <a data-go="inbox">Add documents</a>, or bring in a CSV on <a data-go="import">Bank imports</a>, for a personal or joint account ' +
     '(lines of the business account come here once Reconcile sets them aside as not for the properties).</p></div>';
   // where the money goes
   h += '<div class="two"><div class="card"><div class="row between"><h3>Where the money goes</h3>' + (isAdmin() ? '<button id="hhBudget">Set a budget</button>' : '') + '</div>' +

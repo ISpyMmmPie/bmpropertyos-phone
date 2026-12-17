@@ -60,7 +60,7 @@ SCREEN_FN.reconcile = async main => {
     '<div class="row">' + yearPicker(render) + '<label class="row inline"><input type="checkbox" id="rcAll"' + (RC.allYears ? ' checked' : '') + ' style="width:auto"> Every year</label></div></div>' +
     '<div class="row mfilters">' + d.accounts.map(a => '<button class="chip' + (v && a.id === v.account.id ? ' on' : '') + '" data-racc="' + a.id + '">' + esc(a.name) +
       (a.last4 ? ' ··' + esc(a.last4) : '') + (a.to_do ? ' <span class="muted">' + a.to_do + ' to do</span>' : '') + '</button>').join('') +
-      '<span class="grow"></span>' + (admin ? '<button id="rcAddAcc">+ Add a bank account</button>' + (v ? ' <label class="button primary">Bring in a statement (CSV)…<input type="file" id="rcFile" accept=".csv,.txt,.xlsx" hidden></label>' : '') : '') + '</div>' +
+      '<span class="grow"></span>' + (admin ? '<button id="rcAddAcc">+ Add a bank account</button>' + (v ? ' <label class="button primary">Bring in a statement (CSV or PDF)…<input type="file" id="rcFile" accept=".csv,.txt,.xlsx,.pdf" hidden></label>' : '') : '') + '</div>' +
     (!v ? '<div class="card"><p>Add your first bank account (for example your Monzo business account), then bring in its statement as a CSV file exported from the bank\'s app or website.</p></div>' :
       '<div class="tiles">' +
         '<div class="tile go' + (RC.show === 'to_do' ? ' sel' : '') + '" data-rshow="to_do"><div class="muted">To do</div><div class="big">' + todo + '</div><div class="note">lines not dealt with</div></div>' +
