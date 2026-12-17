@@ -245,9 +245,9 @@ SCREEN_FN.travel = async main => {
     (vehs.length ? '' : '<p class="pill warn">Add a vehicle first.</p>') +
     grid('tripGrid', [
       { key: 'date', label: 'Date', width: 100, edit: true, render: r => ukDate(r.date) },
-      { key: 'vehicle_id', label: 'Vehicle', width: 130, edit: true, opts: vehs, render: r => esc(r.vehicle) },
-      { key: 'property_id', label: 'Property', width: 130, edit: true, opts: props, render: r => esc(r.property) },
-      { key: 'purpose', label: 'Purpose', width: 240, edit: true }, { key: 'miles', label: 'Miles', width: 80, edit: true, num: true },
+      { key: 'vehicle_id', label: 'Vehicle', width: 130, edit: true, opts: vehs, render: r => recLink('vehicle', r.vehicle_id, r.vehicle) },
+      { key: 'property_id', label: 'Property', width: 130, edit: true, opts: props, render: r => recLink('property', r.property_id, r.property) },
+      { key: 'purpose', label: 'Purpose', width: 240, edit: true, render: r => recLink('trip', r.id, r.purpose) }, { key: 'miles', label: 'Miles', width: 80, edit: true, num: true },
       { key: 'claim', label: 'Claim', width: 90, num: true, render: r => r.claim.pence == null ? pill('Unknown', 'bad') : pounds(r.claim.pence) },
       { key: 'how', label: 'How', width: 170, render: r => '<span class="small muted">' + esc(r.claim.note || '') + '</span>' },
       { key: 'basis', label: 'Miles are', width: 100, edit: true, opts: [['known', 'Known'], ['estimated', 'Estimated'], ['assumed', 'Assumed']], render: r => r.basis === 'known' ? 'Known' : pill(r.basis, 'warn') },
@@ -260,13 +260,15 @@ SCREEN_FN.travel = async main => {
     (t.home_unset_p ? '<p class="pill warn">' + esc(t.home_unset) + ' of costs have no share set, so nothing is claimed for them.</p>' : '') +
     grid('homeGrid', [
       { key: 'date', label: 'Date paid', width: 100, edit: true, render: r => ukDate(r.date) },
-      { key: 'kind', label: 'Cost', width: 140, edit: true, opts: c.home_kinds },
+      { key: 'kind', label: 'Cost', width: 140, edit: true, opts: c.home_kinds, render: r => recLink('home_cost', r.id, r.kind) },
+      { key: 'hh_bill_id', label: 'Household bill and supplier', width: 200, edit: true, opts: [['', 'Not linked']].concat(c.hh_bills),
+        render: r => r.hh_bill_id ? recLink('hh_bill', r.hh_bill_id, r.bill) + (r.supplier_id ? '<div class="small">' + recLink('contact', r.supplier_id, r.supplier) + '</div>' : '') : '<span class="muted small">Not linked</span>' },
       { key: 'amount', label: 'Amount', width: 100, edit: true, num: true, raw: r => poundsRaw(r.amount_p), render: r => pounds(r.amount_p) },
       { key: 'pct', label: 'Business %', width: 100, edit: true, num: true, render: r => r.pct == null ? pill('not set', 'warn') : esc(r.pct) + '%' },
       { key: 'claim', label: 'Claim', width: 90, num: true, render: r => r.claim_p == null ? '<span class="muted">nothing</span>' : pounds(r.claim_p) },
       { key: 'pct_basis', label: 'Share is', width: 100, edit: true, opts: [['known', 'Known'], ['estimated', 'Estimated'], ['assumed', 'Assumed']], render: r => r.pct_basis === 'known' ? 'Known' : pill(r.pct_basis, 'warn') },
       { key: 'pct_note', label: 'How the share was worked out', width: 240, edit: true },
-      { key: 'property_id', label: 'Property', width: 120, edit: true, opts: props, render: r => esc(r.property) },
+      { key: 'property_id', label: 'Property', width: 120, edit: true, opts: props, render: r => recLink('property', r.property_id, r.property) },
       { key: 'x', label: '', width: 90, render: r => isAdmin() ? '<button data-harch="' + r.id + '">Archive</button>' : '' }], c.homes, isAdmin() ? editRec('home_cost', { amount: 'amount_p' }) : null) + '</div>';
   setTimeout(() => {
     $$('[data-varch]', main).forEach(b => { b.onclick = async () => { if (await archiveIt('vehicle', +b.dataset.varch, 'this vehicle')) render(); }; });
@@ -305,7 +307,8 @@ SCREEN_FN.travel = async main => {
       { name: 'date', label: 'Date paid (dd/mm/yyyy)', required: true }, { name: 'kind', label: 'Cost', type: 'select', opts: c.home_kinds },
       { name: 'amount_p', label: 'Amount (£)', required: true }, { name: 'pct', label: 'Business share % (empty if not decided)' },
       { name: 'pct_basis', label: 'Share is', type: 'select', opts: [['assumed', 'Assumed'], ['estimated', 'Estimated'], ['known', 'Known']] },
-      { name: 'pct_note', label: 'How the share was worked out' }, { name: 'property_id', label: 'Property', type: 'select', opts: props }], 'Add');
+      { name: 'pct_note', label: 'How the share was worked out' }, { name: 'property_id', label: 'Property', type: 'select', opts: props },
+      { name: 'hh_bill_id', label: 'Household bill it is part of', type: 'select', opts: [['', 'Not linked']].concat(c.hh_bills) }], 'Add');
     if (!v) return;
     try { await rec('add', 'home_cost', v); toast('Added.'); render(); } catch (x) { toast(x.message, true); }
   };

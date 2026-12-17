@@ -35,7 +35,7 @@ function rcLine(ln, admin) {
   } else {
     right = '<div class="rcsug"><div class="grow">' + pill(ln.state_label, ln.state === 'not_property' ? '' : 'ok') + ' ' +
       (ln.entry ? rcEntry(ln.entry) + (ln.entry.archived_now ? ' ' + pill('payment archived', 'warn') : '') : '<span class="muted small">' + esc(ln.note || '') + '</span>') + '</div>' +
-      (ln.entry ? '<button data-rdocs="' + ln.entry.id + '">' + (ln.entry.docs ? 'Invoice (' + ln.entry.docs + ')' : (admin ? 'Add invoice' : 'No invoice')) + '</button> <button data-ropen="' + ln.id + '">Open</button>' : '') + (admin ? ' <button data-rundo="' + ln.id + '">Undo</button>' : '') + '</div>';
+      (ln.entry ? '<button data-rdocs="' + ln.entry.id + '">' + (ln.entry.docs ? 'Invoice (' + ln.entry.docs + ')' : (admin ? 'Add invoice' : 'No invoice')) + '</button> <button data-ropen="' + ln.id + '">Open</button> <button data-rec="entry:' + ln.entry.id + '" title="Everything connected to this payment">Connections</button>' : '') + (admin ? ' <button data-rundo="' + ln.id + '">Undo</button>' : '') + '</div>';
   }
   return '<div class="rcline' + (ln.state === 'to_do' ? '' : ' done') + '"><div class="rcbank"><div class="mdate" style="min-width:92px">' + ukDate(ln.date) + '</div>' +
     '<div class="grow"><b>' + esc(ln.payee || '(no name)') + '</b><div class="muted small">' + esc(ln.details || '') + '</div></div><div class="mamt">' + rcAmt(ln.amount_p) + '</div></div>' +

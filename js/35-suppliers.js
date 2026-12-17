@@ -32,7 +32,7 @@ async function supplierPage(main, id) {
     groups[k].map(r => '<div class="mrow" data-sp="' + r.id + '" tabindex="0"><div class="mdate" style="min-width:92px">' + ukDate(r.date) + '</div><div class="mwho"><b>' + esc(r.description || r.cat_label) + '</b>' +
       '<div class="muted small">' + esc(r.cat_label) + (r.property ? ' · ' + esc(r.property) : '') + (r.docs ? ' · ' + r.docs + ' document' + (r.docs === 1 ? '' : 's') : ' · no invoice kept') + '</div></div>' +
       (r.basis ? pill(r.basis, 'warn') : '') + '<div class="mamt out">−' + pounds(r.amount_p) + '</div></div>').join('') + '</div>').join('');
-  main.innerHTML = '<p class="noprint"><button id="supBack">← All suppliers</button></p><div class="hero"><div><h1>' + esc(c.name) + '</h1><div class="sub">' + esc(c.role) +
+  main.innerHTML = '<p class="noprint"><button id="supBack">← All suppliers</button> <button data-rec="contact:' + c.id + '">Everything connected to them</button></p><div class="hero"><div><h1>' + esc(c.name) + '</h1><div class="sub">' + esc(c.role) +
     (c.company && c.company !== c.name ? ' · ' + esc(c.company) : '') + (c.emails ? ' · ' + esc(c.emails) : '') + (c.phone ? ' · ' + esc(c.phone) : '') + '</div></div>' +
     '<div class="row">' + yearPicker(render) + '</div></div>' +
     '<div class="tiles">' +

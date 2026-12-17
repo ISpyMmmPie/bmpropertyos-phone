@@ -14,7 +14,7 @@ async function fillDocPanels(root) {
     catch (x) { el.innerHTML = '<p class="muted">' + esc(x.message) + '</p>'; continue; }
     el.innerHTML = '<div class="row between"><h3>' + esc(el.dataset.dtitle || 'Documents') + ' <span class="muted small">' + r.documents.length + '</span></h3>' +
       (isAdmin() ? '<button data-dlink>Link a document already kept…</button>' : '') + '</div>' +
-      (r.documents.length ? '<table class="tbl"><tbody>' + r.documents.map(d => '<tr><td><b>' + esc(d.title) + '</b> <span class="muted small">' +
+      (r.documents.length ? '<table class="tbl"><tbody>' + r.documents.map(d => '<tr><td><b>' + recLink('document', d.id, d.title) + '</b> <span class="muted small">' +
         esc([d.kind, d.doc_date ? ukDate(d.doc_date) : '', d.why].filter(Boolean).join(' · ')) + '</span></td><td class="nowrap">' + docButtons(d) +
         (d.link_id && isAdmin() ? ' <button data-unlink="' + d.link_id + '">Remove from here</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
         : '<p class="muted">' + (target === 'property' ? 'Nothing linked here from another property. The documents kept for this property are in the list above.' : 'No documents here yet.') + '</p>') +
@@ -73,8 +73,8 @@ SCREEN_FN.documents = async main => {
     'link one document to more records (a mortgage, a tenancy, a certificate, a repair, a tax year) without keeping it twice.</div></div></div>' +
     '<div class="row"><input id="dsQ" placeholder="Search, for example boiler 2026" value="' + esc(q) + '" style="max-width:420px"><button id="dsGo" class="primary">Search</button></div>' +
     '<div class="card">' + (r.found.length ? '<table class="tbl"><thead><tr><th>Document</th><th>Kind</th><th>Dated</th><th>Property</th><th>Also linked to</th><th></th></tr></thead><tbody>' +
-      r.found.map(d => '<tr><td><b>' + esc(d.title) + '</b>' + (d.file_name ? '<div class="muted small">' + esc(d.file_name) + '</div>' : '') + '</td><td>' + esc(d.kind || '') + '</td><td>' + ukDate(d.doc_date) +
-        '</td><td>' + esc(d.property || '') + '</td><td class="small">' + esc(d.links.map(l => l.label || (l.target + ' ' + l.key)).join('; ')) + '</td><td class="nowrap">' + docButtons(d) +
+      r.found.map(d => '<tr><td><b>' + recLink('document', d.id, d.title) + '</b>' + (d.file_name ? '<div class="muted small">' + esc(d.file_name) + '</div>' : '') + '</td><td>' + esc(d.kind || '') + '</td><td>' + ukDate(d.doc_date) +
+        '</td><td>' + (d.property ? recLink('property', d.property_id, d.property) : '<span class="muted small">Household</span>') + '</td><td class="small">' + d.links.map(l => l.table === 'tax_year' ? recLink('tax_year', l.key, l.label) : recLink(l.table, l.key, l.label || (l.target + ' ' + l.key))).join('; ') + '</td><td class="nowrap">' + docButtons(d) +
         (isAdmin() ? ' <button data-linkto="' + d.id + '">Link to…</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
       : '<p class="muted">' + (q ? 'Nothing matches.' : 'No documents yet. Drop some in on Add documents.') + '</p>') + '</div>';
   const go = () => { S.docq = $('#dsQ').value; render(); };

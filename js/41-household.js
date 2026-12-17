@@ -64,7 +64,7 @@ SCREEN_FN.household = async main => {
   const st = { paid: ['Paid', 'ok'], due: ['Due', ''], late: ['Not seen yet', 'warn'], not_monthly: ['Not monthly', ''] };
   h += '<div class="card"><div class="row between"><h3>Bills in ' + esc(hhMonthName(d.month)) + '</h3><button data-go="hhbills">All bills and subscriptions</button></div>' +
     (d.bills.bills.length ? '<table class="grid"><thead><tr><th>Bill</th><th>Day</th><th class="num">Usual</th><th>Whose</th><th></th><th class="num">Paid this month</th></tr></thead><tbody>' +
-      d.bills.bills.map(b => '<tr><td>' + esc(b.name) + '<div class="muted small">' + esc(b.category) + '</div></td><td>' + (b.day || '') + '</td><td class="num">' + esc(pounds(b.amount_p)) +
+      d.bills.bills.map(b => '<tr><td>' + recLink('hh_bill', b.id, b.name) + '<div class="muted small">' + esc(b.category) + '</div></td><td>' + (b.day || '') + '</td><td class="num">' + esc(pounds(b.amount_p)) +
         (b.frequency !== 'Monthly' ? '<div class="muted small">' + esc(b.frequency) + '</div>' : '') + '</td><td>' + esc(b.whose) + '</td><td>' + pill((st[b.state] || ['', ''])[0], (st[b.state] || ['', ''])[1]) + '</td>' +
         '<td class="num">' + (b.paid_p ? esc(pounds(b.paid_p)) : '') + '</td></tr>').join('') + '</tbody></table>'
       : '<p class="muted">No bills yet. Add them on <a data-go="hhbills">Bills and subscriptions</a>.</p>') + '</div>';
@@ -100,6 +100,7 @@ function hhBillFields(d, b) {
     { name: 'frequency', label: 'How often', type: 'select', opts: d.freqs, value: b.frequency || 'Monthly' },
     { name: 'day', label: 'Day of the month it goes out', value: b.day || '' },
     { name: 'payee_match', label: 'Shows on the statement as (words in the payee)', value: b.payee_match || '', help: 'So the program can suggest this bill for the bank lines.' },
+    { name: 'contact_id', label: 'Supplier (from Contacts)', type: 'select', opts: [['', 'Not set']].concat((d.suppliers || []).map(c => [c.id, c.name])), value: b.contact_id || '' },
     { name: 'account_id', label: 'Paid from', type: 'select', opts: [['', 'Not set']].concat(d.accounts.map(a => [a.id, a.name])), value: b.account_id || '' },
     { name: 'person_id', label: 'Whose', type: 'select', opts: [['', 'Joint (shared equally)']].concat(d.people.map(p => [p.id, p.name])), value: b.person_id || '' },
     { name: 'renews_on', label: 'Renews or the deal ends on (dd/mm/yyyy)', value: b.renews_on ? ukDate(b.renews_on) : '' },
@@ -117,7 +118,7 @@ SCREEN_FN.hhbills = async main => {
     d.per_person.map(p => '<div class="tile"><div class="muted">' + esc(p.name) + '\'s part a month</div><div class="big">' + esc(pounds(p.monthly_p)) + '</div><div class="muted small">Own bills plus half the joint ones</div></div>').join('') + '</div>';
   h += '<div class="card">' + (d.bills.length ? '<table class="grid"><thead><tr><th>Bill</th><th>Day</th><th class="num">Usual</th><th>How often</th><th class="num">A month</th><th class="num">A year</th><th>Whose</th><th>Last paid</th><th>Renews</th><th></th></tr></thead><tbody>' +
     Object.keys(byCat).map(c => '<tr class="grouprow"><td colspan="10"><b>' + esc(c) + '</b> <span class="muted">' + esc(pounds(byCat[c].reduce((s, b) => s + b.share_p, 0))) + ' a month</span></td></tr>' +
-      byCat[c].map(b => '<tr><td>' + esc(b.name) + (b.payee_match ? '<div class="muted small">“' + esc(b.payee_match) + '”</div>' : '') + '</td><td>' + (b.day || '') + '</td><td class="num">' + esc(pounds(b.amount_p)) + '</td><td>' + esc(b.frequency) + '</td>' +
+      byCat[c].map(b => '<tr><td>' + recLink('hh_bill', b.id, b.name) + (b.payee_match ? '<div class="muted small">“' + esc(b.payee_match) + '”</div>' : '') + '</td><td>' + (b.day || '') + '</td><td class="num">' + esc(pounds(b.amount_p)) + '</td><td>' + esc(b.frequency) + '</td>' +
         '<td class="num">' + esc(pounds(b.share_p)) + '</td><td class="num">' + esc(pounds(b.yearly_p)) + '</td><td>' + esc(b.whose) + '</td>' +
         '<td>' + (b.last_date ? ukDate(b.last_date) + ' ' + esc(pounds(b.last_p)) + (b.change_p ? ' <span class="' + (b.change_p > 0 ? 'bad-text' : 'ok-text') + ' small">' + (b.change_p > 0 ? '+' : '−') + esc(pounds(Math.abs(b.change_p))) + '</span>' : '') : '<span class="muted">Not seen</span>') + '</td>' +
         '<td>' + (b.renews_on ? ukDate(b.renews_on) : '') + '</td><td class="nowrap">' + (isAdmin() ? '<button class="small" data-hhed="' + b.id + '">Change</button> <button class="small" data-hhend="' + b.id + '">Ended</button>' : '') + '</td></tr>').join('')).join('') +

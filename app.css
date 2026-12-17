@@ -513,3 +513,18 @@ tr.grouprow td { background: var(--secbg, var(--bg)); }
 .hhli { width: 24px; height: 24px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: var(--secbg, var(--bg)); color: var(--sec, var(--brand)); }
 .hhlook.over .hhli, .hhlook.rise .hhli { background: var(--badbg); color: var(--bad); }
 .hhlook.save .hhli { background: #e5f3ec; color: var(--ok); }
+
+/* 0.59.0: click through (js/42-links.js) */
+a.reclink{color:var(--accent,#0b6e6e);text-decoration:underline dotted;cursor:pointer}
+a.reclink:hover{text-decoration:underline}
+#recPanel{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:94vw;background:#fff;box-shadow:-8px 0 24px rgba(20,30,40,.18);z-index:35;overflow-y:auto;padding:14px 18px 30px}
+#recPanel h2{margin:4px 0 10px;font-size:20px}
+#recPanel .rechead{display:flex;gap:6px;align-items:center;position:sticky;top:-14px;background:#fff;padding:6px 0;z-index:1}
+#recPanel .grow{flex:1}
+#recPanel .recfields th{text-align:left;font-weight:500;color:#5b6670;width:42%;vertical-align:top;padding:3px 8px 3px 0}
+#recPanel .recfields td{padding:3px 0}
+#recPanel .recgroup h3{font-size:14px;margin:14px 0 4px}
+#recPanel .recgroup ul{margin:0;padding-left:18px}
+#recPanel .recgroup li{margin:2px 0}
+#recPanel .card.docpanel{box-shadow:none;border:1px solid #e3e8ec;margin-top:14px;padding:10px}
+@media print{#recPanel{display:none}}

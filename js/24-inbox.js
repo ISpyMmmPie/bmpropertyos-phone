@@ -29,8 +29,11 @@ function ibCard(it) {
   const d = IB.d, f = it.figures || {}, s = it.suggest || {};
   const kind = IB.open[it.id] && IB.open[it.id].kind || it.kind;
   const action = (d.kinds[kind] || ['Other', 'document'])[1];
-  const pid = s.property_id || '';
-  const propSel = ibField('Property', '<select name="property_id">' + ibOpts([['', 'Choose…']].concat(d.properties.map(p => [p.id, p.name])), pid) + '</select>');
+  const pid = s.household ? 'household' : (s.property_id || '');
+  const propSel = ibField('Property', '<select name="property_id">' + ibOpts([['', 'Choose…']].concat(d.properties.map(p => [p.id, p.name]), [['household', 'Household (not a property)']]), pid) + '</select>');
+  /* 0.59.0: any document can also go with a household bill, a supplier, a vehicle, an account, a mortgage ... */
+  const linkSel = ibField('Also link it to (optional)', '<select name="link_to">' + ibOpts([['', 'Nothing else']].concat((d.link_choices || []).map(c => [c[0] + '|' + c[1], c[2]])),
+    s.link ? s.link.join('|') : '') + '</select>', true);
   let body = ibField('What it is', '<select name="kind_of">' + ibOpts(Object.keys(d.kinds), kind) + '</select>');
   if (action === 'pay') {
     body += ibField('Whose', '<select name="person_id">' + ibOpts([['', 'Choose…']].concat(d.people.map(p => [p.id, p.name])), f.person_id) + '</select>') +
@@ -66,6 +69,7 @@ function ibCard(it) {
           '<label class="gfield wide ibtick"><input type="checkbox" name="update_balance"> Also update the mortgage to this balance (it can be put back from History)</label>';
       }
     }
+    body += linkSel;
   }
   const facts = [];
   if (f.lines_n) facts.push((f.bank ? f.bank + ' ' : '') + 'statement' + (f.last4 ? ' ending ' + f.last4 : '') +
@@ -148,10 +152,12 @@ SCREEN_FN.inbox.wire = main => {
     const val = n => { const e = $('[name="' + n + '"]', card); return e ? e.value : ''; };
     const kind = val('kind_of'), action = (d.kinds[kind] || ['Other', 'document'])[1];
     const v = { action, property_id: val('property_id'), date: val('date') };
+    if (val('link_to')) { const lt = val('link_to').split('|'); v.link_target = lt[0]; v.link_key = lt[1]; }
+    if (v.property_id === 'household' && action === 'bill') v.action = 'document';
     if (action === 'bill') {
       const link = $('input[name="link_' + id + '"]:checked', card);
       Object.assign(v, { payee: val('payee'), amount: val('amount'), cat: val('cat'), link_entry_id: link ? link.value : '' });
-      if (!v.link_entry_id && !v.cat) { $('[data-msg="' + id + '"]', card).textContent = 'Choose what it was for.'; return; }
+      if (!v.link_entry_id && !v.cat && v.property_id !== 'household') { $('[data-msg="' + id + '"]', card).textContent = 'Choose what it was for.'; return; }
     } else if (action === 'cert') Object.assign(v, { cert_id: val('cert_id'), new_due: val('new_due'), kind: (d.kinds[kind] || [])[0] });
     else if (action === 'pay') Object.assign(v, { person_id: val('person_id'), kind: val('pay_kind'), employer: val('employer'), amount_p: val('amount_p'), tax_p: val('tax_p') });
     else if (action === 'bank') {
