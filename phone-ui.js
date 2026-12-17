@@ -9,7 +9,7 @@ const PHONE_SCREENS = new Set(['home', 'kpis', 'progress', 'documents', 'checks'
   'retire', 'forecast', 'scenarios', 'planner', 'history']);
 for (let i = SCREENS.length - 1; i >= 0; i--) if (SCREENS[i][0] === 'sep' || !PHONE_SCREENS.has(SCREENS[i][0])) SCREENS.splice(i, 1);
 
-const PH_TABS = [['home', 'Home', 'home'], ['properties', 'Properties', 'properties'], ['money', 'Money', 'money'], ['owners', 'Tax', 'owners']];
+const PH_TABS = [['home', 'Home', 'home'], ['taxyear', 'Tax', 'taxyear'], ['wealth', 'Wealth', 'wealth'], ['properties', 'Properties', 'properties']];   // 0.56.0: the sections (Household is laptop only for now)
 
 function copyAge() {
   const c = PHONE.copy;

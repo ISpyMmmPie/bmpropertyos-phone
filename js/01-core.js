@@ -221,6 +221,7 @@ async function render() {
     '<main class="main" id="main"><p class="muted">Loading…</p></main></div></div>';
   $$('.nav a').forEach(a => { a.onclick = () => { S.screen = a.dataset.s; if (typeof P !== 'undefined' && a.dataset.s === 'properties') P.prop = null; render(); }; });
   navCounts();
+  if (typeof sectionBar === 'function') sectionBar();   // 0.56.0: Home and the four sections across the top
   if (typeof gBanner === 'function') gBanner();      // 0.11.1: Reconnect Google when the weekly link has ended
   if (typeof yearBar === 'function') yearBar();      // 0.13.0: the return being prepared and the day-to-day year
   $('#signOut').onclick = async () => { try { await api('POST', 'logout', {}); } catch (e) { /* signed out anyway */ } S.state = null; S.csrf = null; render(); };

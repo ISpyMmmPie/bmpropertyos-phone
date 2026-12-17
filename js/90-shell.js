@@ -2,17 +2,29 @@
    names for the screens, help beside technical words, and drawn icons. Nothing here changes a figure: it only
    changes how the screens are reached and labelled. This file is loaded last (90-, after every screen file) and ends with start(). */
 
-/* the five areas, then settings. Every screen any file adds must be named here (tests/test_shell.py checks it). */
+/* 0.56.0: Home, the four sections Joshua chose (17 Dec 2026), then settings. Each section has its own colour and its
+   own menu, and they all read the same records. Every screen any file adds must be named here exactly once
+   (tests/test_shell.py checks it). */
 const AREAS = [
   ['Home', ['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'mail']],
-  ['Properties', ['properties', 'values', 'certs', 'renters', 'repairs', 'contacts']],
-  ['Money', ['money', 'reconcile', 'suppliers', 'agents', 'loans', 'import', 'templates', 'drive', 'travel']],
-  ['Tax', ['taxyear', 'owners', 'sa100', 'compare', 'pay', 'yearend', 'packs', 'rules']],
-  ['Household and plans', ['wealth', 'retire', 'forecast', 'scenarios', 'planner']],
+  ['Tax Returns', ['taxyear', 'owners', 'sa100', 'compare', 'pay', 'travel', 'yearend', 'packs', 'rules']],
+  ['Wealth Management', ['wealth', 'values', 'loans', 'forecast', 'scenarios', 'planner', 'retire']],
+  ['Household and Running Costs', ['reconcile', 'import', 'drive', 'templates']],
+  ['Properties', ['properties', 'money', 'renters', 'certs', 'repairs', 'agents', 'suppliers', 'contacts']],
   ['Settings', ['settings', 'users', 'google', 'diagnostics', 'updates', 'history', 'intake', 'developer']],
 ];
+/* the four sections: a short key (for the colours in app.css), the screen each opens on, and what it is for */
+const SECTIONS = [
+  ['Tax Returns', 'tax', 'taxyear', 'Your returns, box by box, and everything behind them'],
+  ['Wealth Management', 'wealth', 'wealth', 'What you own and owe, and where it is heading'],
+  ['Household and Running Costs', 'household', 'reconcile', 'Every bill and payment, from your bank statements'],
+  ['Properties', 'props', 'properties', 'Lettings: tenancies, certificates, repairs and the agent'],
+];
+const SEC_LAST = {};                 // the screen last used in each section, so a section opens where you left it
+function areaOf(screen) { return (AREAS.find(a => a[1].includes(screen)) || AREAS[0])[0]; }
+function sectionOf(screen) { return SECTIONS.find(s => s[0] === areaOf(screen)) || null; }
 /* what the Everyday view shows: day-to-day tasks only. The Full view shows everything. */
-const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'money', 'reconcile', 'suppliers', 'agents', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'wealth', 'settings', 'users']);
+const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'money', 'reconcile', 'import', 'suppliers', 'agents', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'wealth', 'values', 'loans', 'settings', 'users']);
 
 /* plain names for the screens (the old name stays in the help where it differs) */
 const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',
@@ -85,7 +97,7 @@ function setView(v) {
   render();
 }
 
-navHtml = function () {   // replaces the 0.7.0 menu: the areas in order, filtered by the view
+navHtml = function () {   // 0.56.0: the menu of the section you are in; the other sections are on the bar across the top
   const label = {}; SCREENS.forEach(s => { if (s[0] !== 'sep') label[s[0]] = s[1]; });
   if (!isAdmin()) delete label.developer;          // 0.36.0: the Developer page is for administrators
   const every = viewNow() === 'everyday';
@@ -96,23 +108,54 @@ navHtml = function () {   // replaces the 0.7.0 menu: the areas in order, filter
   const sw = '<div class="viewswitch" role="group" aria-label="View"><button data-v="everyday" class="' + (every ? 'on' : '') + '" title="The day-to-day screens only">Everyday</button>' +
     '<button data-v="full" class="' + (every ? '' : 'on') + '" title="Every screen, including the planning and expert tools">Full</button></div>';
   const add = isAdmin() && typeof openAdd === 'function' ? '<button class="navadd" title="Add a bill, rent, a tenancy, a value, a mortgage or a property, step by step">+ Add</button>' : '';
-  // 0.48.0: each area is a section that opens and closes. Only one is open at a time: the one you opened, else the
-  // one holding the screen you are on. A closed section with something new in it shows a dot.
   const shown = groups.filter(g => g[1].length);
   const here = (shown.find(g => g[1].includes(S.screen || 'home')) || shown[0] || [''])[0];
-  const open = shown.some(g => g[0] === NAV_OPEN) ? NAV_OPEN : here;
-  return sw + add + shown.map(g => '<div class="navarea' + (g[0] === open ? ' open' : '') + (g[0] === here ? ' here' : '') + '">' +
-    '<button class="navgroup navtoggle" data-area="' + esc(g[0]) + '" aria-expanded="' + (g[0] === open) + '"><span>' + esc(g[0]) + '</span><span class="chev">›</span></button>' +
-    '<div class="navitems">' + g[1].map(k =>
-    '<a data-s="' + k + '" class="' + (S.screen === k ? 'on' : '') + '"><span class="ico">' + (NAV_ICON[k] || '•') + '</span><span class="lbl">' + esc(label[k]) +
-    '</span><span class="count" id="cnt-' + k + '" hidden></span></a>').join('') + '</div></div>').join('');
+  const sec = SECTIONS.find(x => x[0] === here);
+  // in a section: its screens, always open, under its name. Home and Settings fold away below (the four sections
+  // are on the bar across the top). On Home or Settings: that area open, the other folded.
+  const main = shown.filter(g => g[0] === here);
+  const fold = shown.filter(g => g[0] !== here && !SECTIONS.some(x => x[0] === g[0]));
+  const open = fold.some(g => g[0] === NAV_OPEN) ? NAV_OPEN : '';
+  const item = k => '<a data-s="' + k + '" class="' + (S.screen === k ? 'on' : '') + '"><span class="ico">' + (NAV_ICON[k] || '•') + '</span><span class="lbl">' + esc(label[k]) +
+    '</span><span class="count" id="cnt-' + k + '" hidden></span></a>';
+  return sw + add +
+    main.map(g => '<div class="navarea open here navsection"><div class="navgroup navsechead">' + esc(g[0]) + '</div>' +
+      (sec ? '<div class="navsecwhat">' + esc(sec[3]) + '</div>' : '') + '<div class="navitems">' + g[1].map(item).join('') + '</div></div>').join('') +
+    '<div class="navsep"></div>' +
+    fold.map(g => '<div class="navarea' + (g[0] === open ? ' open' : '') + '">' +
+      '<button class="navgroup navtoggle" data-area="' + esc(g[0]) + '" aria-expanded="' + (g[0] === open) + '"><span>' + esc(g[0]) + '</span><span class="chev">›</span></button>' +
+      '<div class="navitems">' + g[1].map(item).join('') + '</div></div>').join('');
 };
+
+/* 0.56.0: the bar across the top: Home and the four sections, each in its own colour. The page takes the colour of
+   the section you are in. Called by render() in 01-core.js. */
+function sectionBar() {
+  const page = document.querySelector('.page');
+  if (!page || document.getElementById('secBar')) return;
+  const scr = S.screen || 'home', sec = sectionOf(scr);
+  document.body.dataset.section = sec ? sec[1] : (areaOf(scr) === 'Settings' ? 'settings' : 'home');
+  if (sec) SEC_LAST[sec[1]] = scr;
+  const every = viewNow() === 'everyday';
+  const first = s => {
+    const a = AREAS.find(x => x[0] === s[0])[1].filter(k => SCREEN_FN[k] && (!every || EVERYDAY.has(k)));
+    return SEC_LAST[s[1]] && a.includes(SEC_LAST[s[1]]) ? SEC_LAST[s[1]] : a.includes(s[2]) ? s[2] : a[0];
+  };
+  const bar = document.createElement('nav');
+  bar.id = 'secBar'; bar.className = 'secbar noprint'; bar.setAttribute('aria-label', 'Sections');
+  bar.innerHTML = '<a data-sec-go="home" class="sechome' + (!sec && areaOf(scr) === 'Home' ? ' on' : '') + '" title="Home: everything at a glance">' + (NAV_ICON.home || '') + '<span>Home</span></a>' +
+    SECTIONS.map(s => {
+      const go = first(s);
+      return go ? '<a data-sec-go="' + go + '" data-sec="' + s[1] + '" class="sec-' + s[1] + (sec && sec[1] === s[1] ? ' on' : '') + '" title="' + esc(s[3]) + '"><span class="secdot"></span><span>' + esc(s[0]) + '</span></a>' : '';
+    }).join('');
+  page.insertBefore(bar, page.firstChild);
+  $$('[data-sec-go]', bar).forEach(a => { a.onclick = () => { NAV_OPEN = null; S.screen = a.dataset.secGo; if (typeof P !== 'undefined' && S.screen === 'properties') P.prop = null; render(); }; });
+}
 let NAV_OPEN = null;
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('.navtoggle');
   if (t) {                                   // open or close a section without leaving the page you are on
     const area = t.closest('.navarea'), was = area.classList.contains('open');
-    $$('.navarea').forEach(a => { a.classList.remove('open'); a.querySelector('.navtoggle').setAttribute('aria-expanded', 'false'); });
+    $$('.navarea').forEach(a => { const tg = a.querySelector('.navtoggle'); if (!tg) return; a.classList.remove('open'); tg.setAttribute('aria-expanded', 'false'); });   // 0.56.0: the section's own menu stays open
     if (!was) { area.classList.add('open'); t.setAttribute('aria-expanded', 'true'); }
     NAV_OPEN = was ? '' : t.dataset.area;
     return;

@@ -465,3 +465,30 @@ html.bigtext .nav, html.bigtext .drawer { height: calc(100vh / 1.125); }
 .tymenu a.na { opacity: .6; }
 @media (max-width: 760px) { .tyret { flex-direction: column; } .tymenu { width: 100%; position: static; } }
 @media print { .tymenu { display: none; } }
+
+/* 0.56.0: four sections, each in its own colour (Tax Returns blue, Wealth green, Household amber, Properties purple).
+   --sec is the section colour, --sec2 the lighter end of its banner, --secbg a pale wash. Home and Settings keep the
+   program's own colours. */
+body { --sec: #1d4a5c; --sec2: #2a8a82; --secbg: #e6f0f1; }
+body[data-section="tax"] { --sec: #1F4E8C; --sec2: #3f74b8; --secbg: #e7eef8; }
+body[data-section="wealth"] { --sec: #1E6B4C; --sec2: #3c9a72; --secbg: #e5f3ec; }
+body[data-section="household"] { --sec: #A85A14; --sec2: #cf8a3d; --secbg: #fbefe2; }
+body[data-section="props"] { --sec: #5B3F92; --sec2: #8466bd; --secbg: #efe9f8; }
+body[data-section] .hero { background: linear-gradient(120deg, var(--sec), var(--sec2)); }
+body[data-section="tax"] .nav a.on, body[data-section="wealth"] .nav a.on, body[data-section="household"] .nav a.on, body[data-section="props"] .nav a.on {
+  background: rgba(255,255,255,.14); box-shadow: inset 3px 0 0 var(--sec2); }
+.secbar { display: flex; gap: 6px; padding: 10px 24px 0; background: var(--card); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.secbar a { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 10px; border-radius: 10px 10px 0 0; cursor: pointer; color: var(--muted);
+  text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.secbar a:hover { color: var(--ink); background: var(--bg); }
+.secbar .secdot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.secbar .sec-tax .secdot { background: #1F4E8C; } .secbar .sec-wealth .secdot { background: #1E6B4C; }
+.secbar .sec-household .secdot { background: #A85A14; } .secbar .sec-props .secdot { background: #5B3F92; }
+.secbar a.on { color: var(--sec); background: var(--secbg); border-bottom-color: var(--sec); }
+.secbar a.sechome.on { color: var(--brand); border-bottom-color: var(--brand); background: var(--bg); }
+.secbar a svg { width: 16px; height: 16px; }
+.navsechead { color: #fff !important; font-weight: 700; padding-top: 16px !important; }
+body[data-section] .navsechead { border-left: 4px solid var(--sec2); margin-left: 12px; padding-left: 10px !important; }
+.navsecwhat { font-size: 11.5px; color: #8aa3b5; padding: 0 22px 8px 26px; line-height: 1.35; }
+.navsep { height: 1px; background: rgba(255,255,255,.08); margin: 10px 14px; }
+@media print { .secbar { display: none; } }
