@@ -275,7 +275,7 @@ SCREEN_FN.travel = async main => {
   }, 0);
   const va = $('#vAdd');
   if (va) va.onclick = async () => {
-    const v = await ask('Add a vehicle', 'The kind sets the mileage rate.', [{ name: 'name', label: 'Name (e.g. Joshua\'s car)', required: true },
+    const v = await ask('Add a vehicle', 'The kind sets the mileage rate.', [{ name: 'name', label: 'Name (e.g. Main car)', required: true },
       { name: 'reg', label: 'Registration' }, { name: 'vtype', label: 'Kind', type: 'select', opts: c.vtypes, value: 'Car' }], 'Add');
     if (!v) return;
     try { await rec('add', 'vehicle', v); toast('Vehicle added.'); render(); } catch (x) { toast(x.message, true); }

@@ -106,7 +106,7 @@ SCREEN_FN.properties = async main => {
   const ap = $('#addProp');
   if (ap) ap.onclick = async () => {
     const v = await ask('Add a property', '', [
-      { name: 'address', label: 'Address', required: true }, { name: 'postcode', label: 'Postcode' }, { name: 'ref', label: 'Short name (optional)', placeholder: 'e.g. Blandford Rd' },
+      { name: 'address', label: 'Address', required: true }, { name: 'postcode', label: 'Postcode' }, { name: 'ref', label: 'Short name (optional)', placeholder: 'e.g. High St' },
       { name: 'nation', label: 'Nation', type: 'select', opts: o.nations, value: 'England' }, { name: 'ptype', label: 'Type', type: 'select', opts: o.ptypes },
       { name: 'status', label: 'Status', type: 'select', opts: o.statuses, value: 'Let' }, { name: 'bought', label: 'Bought on (dd/mm/yyyy)' },
       { name: 'price_p', label: 'Price paid (£)' }], 'Add');
