@@ -6,11 +6,11 @@
    own menu, and they all read the same records. Every screen any file adds must be named here exactly once
    (tests/test_shell.py checks it). */
 const AREAS = [
-  ['Home', ['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'mail']],
+  ['Home', ['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'contacts', 'suppliers', 'mail']],   // 0.71.0: Contacts on Home
   ['Tax Returns', ['taxyear', 'owners', 'sa100', 'compare', 'pay', 'travel', 'yearend', 'packs', 'rules']],
   ['Wealth Management', ['wealth', 'values', 'loans', 'forecast', 'scenarios', 'planner', 'retire']],
   ['Household and Running Costs', ['household', 'hhbills', 'hhspend', 'hhshared', 'hhpersonal', 'reconcile', 'import', 'drive', 'templates']],
-  ['Properties', ['properties', 'money', 'renters', 'certs', 'repairs', 'agents', 'suppliers', 'contacts']],
+  ['Properties', ['properties', 'money', 'renters', 'certs', 'repairs', 'agents']],
   ['Settings', ['settings', 'users', 'google', 'diagnostics', 'updates', 'history', 'intake', 'developer']],
 ];
 /* the four sections: a short key (for the colours in app.css), the screen each opens on, and what it is for */

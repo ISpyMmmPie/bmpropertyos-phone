@@ -16,6 +16,13 @@ function phDetail(e) {
   return '';
 }
 
+/* 0.71.0: when the phone is synced, by the Phone sync setting (Settings > Google) */
+function phWhen(mode) {
+  return { changes: 'It syncs as the program starts, a minute after you change anything, every 15 minutes, and when you press Sync now',
+    '15': 'It syncs as the program starts, every 15 minutes, and when you press Sync now', '60': 'It syncs as the program starts, every hour, and when you press Sync now',
+    start: 'It syncs as the program starts, and when you press Sync now' }[mode || 'changes'];
+}
+
 SCREEN_FN.phone = async main => {
   const d = PH.d = await api('GET', 'phone');
   const last = d.last || {};
@@ -25,7 +32,7 @@ SCREEN_FN.phone = async main => {
   const ready = d.connected && d.can_drive && d.can_write;
   h += '<div class="card"><h3>Phone link</h3>' +
     (!ready ? '<p>' + pill('Needs Google', 'warn') + ' Connect to Google with <b>See your Google Drive files</b> and <b>Save backup copies</b> allowed, on the <a data-go="google">Google account</a> screen.</p>' : '') +
-    '<p>' + (d.on ? pill('On', 'ok') + ' At each sync the program reads what your phone has sent, then writes a short overview to the folder <b>' + esc(d.folder) + '</b> in your Google Drive. It syncs once as the program starts, and when you press Sync now.'
+    '<p>' + (d.on ? pill('On', 'ok') + ' At each sync the program reads what your phone has sent, then writes a short overview to the folder <b>' + esc(d.folder) + '</b> in your Google Drive. ' + phWhen(d.sync_mode) + '.'
       : pill('Off', '') + ' Turn it on to see rent, dates coming up, mortgage balance and net worth on your phone, and to send rent, repairs, receipts and trips from it.') + '</p>' +
     '<p class="muted small">What goes to Drive: property short names, rent amounts and whether paid, dates coming up, mortgage balance and payment, net worth, this year\'s money in and out, and the list of cost categories. ' +
     'Not tenant names, addresses, account numbers or tax return detail. The folder is as private as your Google account. Setting up the phone app: see <b>docs\\PHONE_LINK.md</b> and <b>docs\\phone\\SET UP ON YOUR PHONE.md</b> in the program folder.</p>' +
@@ -95,3 +102,34 @@ SCREEN_FN.phone = async main => {
     if (v) act({ action: 'show_again', ids: [+b.dataset.phagain], reason: v.reason }, () => 'Back in the list.');
   }; });
 };
+
+/* 0.71.0: the phone link at the top of Settings: when it last synced, Sync now, and how often (Joshua, 19 Dec 2026) */
+(function () {
+  const settings = SCREEN_FN.settings;
+  if (!settings) return;
+  SCREEN_FN.settings = async main => {
+    await settings(main);
+    if (typeof PHONE !== 'undefined' || !isAdmin()) return;
+    let d;
+    try { d = await api('GET', 'phone'); } catch (e) { return; }
+    const last = d.last || {}, ready = d.connected && d.can_drive && d.can_write;
+    const c = document.createElement('div');
+    c.className = 'card'; c.id = 'phSetCard';
+    c.innerHTML = '<h3>Phone</h3><p>' + (!d.on ? pill('Off', '') + ' The phone link is off. Turn it on on the <a data-phgo>Phone</a> screen.'
+        : !ready ? pill('Needs Google', 'warn') + ' Connect to Google on the Google account tab.'
+        : pill('On', 'ok') + ' ' + esc(phWhen(d.sync_mode)) + '. Change how often under <b>Google &gt; Phone sync</b> below.') + '</p>' +
+      (last.at ? '<p class="small">Last sync ' + esc(last.at.replace('T', ' ')) + ': ' + (last.ok ? pill('worked', 'ok') : pill('failed', 'bad') + ' ' + esc(last.error || '')) + '</p>' : '') +
+      (d.on && ready ? '<div class="row"><button class="primary" id="phSetSync">Sync the phone now</button></div>' : '');
+    const first = main.querySelector('.card');
+    if (first) main.insertBefore(c, first); else main.appendChild(c);
+    const go = $('[data-phgo]', c);
+    if (go) go.onclick = () => { S.screen = 'phone'; render(); };
+    const b = $('#phSetSync', c);
+    if (b) b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Syncing…';
+      try { const r = await api('POST', 'phone', { action: 'sync' }); toast('Synced: ' + r.new + ' new from your phone. Your phone is up to date.'); }
+      catch (e) { toast(e.message, true); }
+      render();
+    };
+  };
+})();
