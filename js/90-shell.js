@@ -28,7 +28,27 @@ const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documen
 
 /* 0.65.0: screens reached from another screen rather than the menu (one way in: Add documents takes every file and
    shows what waits behind these). They show in the menu only while open. */
-const BEHIND = new Set(['import', 'drive', 'mail', 'intake', 'templates']);
+const BEHIND = new Set(['import', 'drive', 'mail', 'intake', 'templates',
+  'kpis', 'progress', 'checks',                    // 0.67.0: on Home (key figures, the to-do list and its checks)
+  'users', 'google', 'diagnostics', 'developer']); // 0.67.0: tabs of Settings
+
+/* 0.67.0: Settings is one screen with tabs; each tab is the screen it always was */
+const SET_TABS = [['settings', 'Settings'], ['users', 'Users and sign-in'], ['google', 'Google account'], ['diagnostics', 'Health and backups'],
+  ['updates', 'Updates'], ['history', 'History of changes'], ['developer', 'Developer']];
+SET_TABS.forEach(t => {
+  const fn = SCREEN_FN[t[0]];
+  if (!fn) return;
+  SCREEN_FN[t[0]] = async main => {
+    await fn(main);
+    if (S.screen !== t[0] || $('.settabs', main) || typeof PHONE !== 'undefined') return;   // the phone has no Settings
+    const bar = document.createElement('div');
+    bar.className = 'tabs settabs noprint';
+    bar.innerHTML = SET_TABS.filter(x => SCREEN_FN[x[0]] && (x[0] !== 'developer' || isAdmin()))
+      .map(x => '<a data-settab="' + x[0] + '" class="' + (x[0] === t[0] ? 'on' : '') + '">' + esc(x[1]) + '</a>').join('');
+    main.prepend(bar);
+    $$('[data-settab]', bar).forEach(a => { a.onclick = () => { S.screen = a.dataset.settab; render(); }; });
+  };
+});
 
 /* plain names for the screens (the old name stays in the help where it differs) */
 const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',

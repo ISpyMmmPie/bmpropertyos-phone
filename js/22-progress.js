@@ -93,10 +93,12 @@ SCREEN_FN.progress = async main => {
       '<div class="muted small">' + (d.books_up_to ? 'Books up to date to ' + esc(monthName(d.books_up_to)) : 'Rent not yet recorded for every let month') + '</div>' +
       '<div class="muted small">' + d.milestones.filter(m => m.done).length + ' of ' + d.milestones.length + ' milestones</div>' +
       '<p><button id="hpMore">See my progress</button></p></div></div>' +
-      '<div class="hp-todo"><h3>Next to do <span class="muted small">' + d.todo.length + ' in all</span></h3>' + (d.todo.slice(0, 3).map(todoRow).join('') || '<p>Nothing to do. Well done.</p>') + '</div>';
+      '<div class="hp-todo"><h3>Next to do <span class="muted small">' + d.todo.length + ' in all</span>' + (d.todo.length > 3 ? ' <button class="small" id="hpAll">See all ' + d.todo.length + '</button>' : '') + '</h3>' +
+      (d.todo.slice(0, 3).map(todoRow).join('') || '<p>Nothing to do. Well done.</p>') + '</div>';
     const hero = $('.hero', main);
     if (hero) hero.after(box); else main.prepend(box);
     $('#hpMore', box).onclick = () => pgGo('progress');
+    const all = $('#hpAll', box); if (all) all.onclick = () => pgGo('progress');      // 0.67.0: the whole to-do list (checks, reminders, tax dates)
     $$('[data-go]', box).forEach(b => { b.onclick = () => pgGo(b.dataset.go); });
   };
 })();

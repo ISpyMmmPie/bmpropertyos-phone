@@ -203,7 +203,7 @@ async function navCounts() {
         const ar = el.closest('.navarea'); if (ar) ar.classList.add('hasnew');   // 0.48.0: a dot on a closed section
       }
     };
-    put('certs', c.reminders, false); put('checks', c.checks, c.problems > 0); put('intake', c.intake, false); put('mail', c.mail, false); put('phone', c.phone, false);
+    put('certs', c.reminders, false); put('checks', c.checks, c.problems > 0); put('home', c.checks, c.problems > 0); put('intake', c.intake, false); put('mail', c.mail, false); put('phone', c.phone, false);
   } catch (e) { /* the menu works without its numbers */ }
 }
 
