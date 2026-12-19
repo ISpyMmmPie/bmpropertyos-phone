@@ -106,6 +106,34 @@ SCREEN_FN.loans = async main => {
     if (!v) return;
     try { await rec('add', 'mortgage', v); toast('Added. It can be put back from the History of changes.'); render(); } catch (x) { toast(x.message, true); }
   };
+  /* 0.69.0: one mortgage list. The home mortgage lives with the household's debts (it is never in the property
+     figures or tax) and is shown and changed here too. */
+  const hm = m.home || [];
+  const box = document.createElement('div');
+  box.className = 'card homemort';
+  box.innerHTML = '<div class="row between"><h3>Your home</h3>' + (isAdmin() ? '<button id="hmAdd">Add your home mortgage…</button>' : '') + '</div>' +
+    '<p class="muted small">The mortgage on the home you live in. It counts in Wealth, never in the property figures or tax. Click a figure to change it.</p>' +
+    (hm.length ? grid('homeMortGrid', [
+      { key: 'lender', label: 'Lender', width: 150, edit: true, render: r => recLink('debt', r.id, r.lender) },
+      { key: 'owner', label: 'Owner', width: 90 },
+      { key: 'now', label: 'Owed now', width: 120, num: true, render: r => r.now_p == null ? pill('Unknown', 'bad') : pounds(r.now_p) + (r.now_basis !== 'Known' ? ' ' + pill(r.now_basis, 'warn') : '') },
+      { key: 'balance', label: 'Balance on statement', width: 130, edit: true, num: true, raw: r => poundsRaw(r.balance_p), render: r => r.balance_p == null ? '' : pounds(r.balance_p) },
+      { key: 'balance_date', label: 'Statement date', width: 110, edit: true, render: r => r.balance_date ? ukDate(r.balance_date) : '' },
+      { key: 'rate_pct', label: 'Rate %', width: 80, edit: true, num: true },
+      { key: 'payment', label: 'Monthly payment', width: 120, edit: true, num: true, raw: r => poundsRaw(r.payment_p), render: r => r.payment_p == null ? '' : pounds(r.payment_p) },
+      { key: 'note', label: 'How the balance is worked out', width: 300, render: r => '<span class="small muted">' + esc(r.now_note || '') + '</span>' }],
+      hm, isAdmin() ? editRec('debt', { balance: 'balance_p', payment: 'payment_p' }) : null)
+      : '<p class="muted">No home mortgage recorded.</p>');
+  const head = $('h1', main) ? $('h1', main).closest('.row') : null;
+  if (head && head.nextSibling) main.insertBefore(box, head.nextSibling); else main.appendChild(box);
+  const ha = $('#hmAdd', box);
+  if (ha) ha.onclick = async () => {
+    const v = await ask('Add your home mortgage', 'The mortgage on the home you live in (not a let property). Type the balance and its date from the latest statement.', [
+      { name: 'lender', label: 'Lender', required: true }, { name: 'balance_p', label: 'Balance owed £' }, { name: 'balance_date', label: 'Balance on (dd/mm/yyyy)' },
+      { name: 'rate_pct', label: 'Interest rate % a year' }, { name: 'payment_p', label: 'Monthly payment £' }], 'Add');
+    if (!v) return;
+    try { await rec('add', 'debt', Object.assign({ kind: 'Home mortgage' }, v)); toast('Added. It shows on Wealth too.'); render(); } catch (x) { toast(x.message, true); }
+  };
 };
 
 async function loanPlan(m) {
@@ -258,6 +286,13 @@ SCREEN_FN.travel = async main => {
     (isAdmin() && props.length ? '<button class="primary" id="hAdd">Add a household cost</button>' : '') + '</div></div>' +
     '<p class="muted">Household bills on the date paid. Only the business share is claimed; with no share set nothing is claimed. HMRC sets no flat rate for landlords (PIM2100): the share is your own fair figure, so say how you worked it out.</p>' +
     (t.home_unset_p ? '<p class="pill warn">' + esc(t.home_unset) + ' of costs have no share set, so nothing is claimed for them.</p>' : '') +
+    (c.from_bills && c.from_bills.length ? '<div class="ibelse card"><h3>From your household bills <span class="muted small">' + c.from_bills.length + ' to add</span></h3>' +
+      '<p class="muted small">Payments of bills that already count towards use of home, found on Bank, with no household cost here yet. Tick the ones to add: each gets the same share as the last cost of its kind this year.</p>' +
+      '<table class="grid"><thead><tr><th></th><th>Date paid</th><th>Bill</th><th>Cost</th><th class="num">Amount</th><th class="num">Share</th><th class="num">Claim</th></tr></thead><tbody>' +
+      c.from_bills.map(f => '<tr><td>' + (isAdmin() ? '<input type="checkbox" class="hfbtick" data-line="' + f.line + '" checked>' : '') + '</td><td>' + ukDate(f.date) + '</td><td>' +
+        recLink('hh_bill', f.bill_id, f.bill) + '</td><td>' + esc(f.kind) + '</td><td class="num">' + pounds(f.amount_p) + '</td><td class="num">' + (f.pct == null ? pill('not set', 'warn') : esc(f.pct) + '%') +
+        '</td><td class="num">' + (f.claim_p == null ? '<span class="muted">nothing</span>' : pounds(f.claim_p)) + '</td></tr>').join('') + '</tbody></table>' +
+      (isAdmin() ? '<div class="row"><button class="primary" id="hfbAdd">Add the ticked</button></div>' : '') + '</div>' : '') +
     grid('homeGrid', [
       { key: 'date', label: 'Date paid', width: 100, edit: true, render: r => ukDate(r.date) },
       { key: 'kind', label: 'Cost', width: 140, edit: true, opts: c.home_kinds, render: r => recLink('home_cost', r.id, r.kind) },
@@ -292,6 +327,12 @@ SCREEN_FN.travel = async main => {
       { name: 'passengers', label: 'Passengers (recorded, not paid)' }], 'Add');
     if (!v) return;
     try { await rec('add', 'trip', v); toast('Trip added.'); render(); } catch (x) { toast(x.message, true); }
+  };
+  const hfb = $('#hfbAdd');
+  if (hfb) hfb.onclick = async () => {
+    const lines = $$('.hfbtick', main).filter(x => x.checked).map(x => +x.dataset.line);
+    if (!lines.length) return toast('Tick at least one payment.', true);
+    try { const r = await api('POST', 'claims', { action: 'from_bills', lines }); toast(r.added + ' added. Each can be put back from the History of changes.'); render(); } catch (x) { toast(x.message, true); }
   };
   const hp = $('#hPct');
   hp.onclick = async () => {
