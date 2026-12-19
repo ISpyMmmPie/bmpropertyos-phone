@@ -70,8 +70,9 @@ SCREEN_FN.documents = async main => {
   const q = S.docq || '';
   const r = await api('GET', 'doclinks?search=1&q=' + encodeURIComponent(q));
   main.innerHTML = '<div class="hero"><div><h1>All documents</h1><div class="sub">Every document the program keeps or links to, newest first. Search by a word from the title, file name or kind; ' +
-    'link one document to more records (a mortgage, a tenancy, a certificate, a repair, a tax year) without keeping it twice.</div></div></div>' +
-    '<div class="row"><input id="dsQ" placeholder="Search, for example boiler 2026" value="' + esc(q) + '" style="max-width:420px"><button id="dsGo" class="primary">Search</button></div>' +
+    'files link themselves to the payment, bank line, supplier and bill they belong to (click a title to see where it is linked).</div></div></div>' +
+    '<div class="row"><input id="dsQ" placeholder="Search, for example boiler 2026" value="' + esc(q) + '" style="max-width:420px"><button id="dsGo" class="primary">Search</button>' +
+    (isAdmin() ? '<span class="grow"></span><button id="dsAuto" title="Link every file to what it plainly belongs to (this also happens by itself after each change)">Link files now</button>' : '') + '</div>' +
     '<div class="card">' + (r.found.length ? '<table class="tbl"><thead><tr><th>Document</th><th>Kind</th><th>Dated</th><th>Property</th><th>Also linked to</th><th></th></tr></thead><tbody>' +
       r.found.map(d => '<tr><td><b>' + recLink('document', d.id, d.title) + '</b>' + (d.file_name ? '<div class="muted small">' + esc(d.file_name) + '</div>' : '') + '</td><td>' + esc(d.kind || '') + '</td><td>' + ukDate(d.doc_date) +
         '</td><td>' + (d.property ? recLink('property', d.property_id, d.property) : '<span class="muted small">Household</span>') + '</td><td class="small">' + d.links.map(l => l.table === 'tax_year' ? recLink('tax_year', l.key, l.label) : recLink(l.table, l.key, l.label || (l.target + ' ' + l.key))).join('; ') + '</td><td class="nowrap">' + docButtons(d) +
@@ -80,6 +81,11 @@ SCREEN_FN.documents = async main => {
   const go = () => { S.docq = $('#dsQ').value; render(); };
   $('#dsGo').onclick = go;
   $('#dsQ').onkeydown = e => { if (e.key === 'Enter') go(); };
+  const au = $('#dsAuto');
+  if (au) au.onclick = async () => {
+    try { const x = await api('POST', 'doclinks', { action: 'autolink' }); toast(x.linked ? x.linked + ' link' + (x.linked === 1 ? '' : 's') + ' made. Each says why and can be taken off.' : 'Every file is already linked to what it plainly belongs to.'); render(); }
+    catch (x) { toast(x.message, true); }
+  };
   wireDocButtons(main, render);
   $$('[data-linkto]', main).forEach(b => { b.onclick = async () => {
     const c = (await api('GET', 'doclinks?choices=1')).choices;

@@ -142,9 +142,10 @@ function tourShow() {
   if (!b) { b = document.createElement('div'); b.id = 'tourbox'; b.className = 'tourbox noprint'; b.setAttribute('role', 'dialog'); document.body.appendChild(b); }
   const last = TOUR.i === TOUR.steps.length - 1;
   b.innerHTML = '<div class="small muted">Show me how · ' + (TOUR.i + 1) + ' of ' + TOUR.steps.length + '</div><p>' + esc(text) + '</p>' +
-    '<div class="row between"><button class="link" id="tourOff">Stop showing tours</button><span>' + (TOUR.i ? '<button id="tourBack">Back</button> ' : '') +
+    '<div class="row between"><button class="link" id="tourOff">Stop showing tours</button><span><button id="tourClose">Close</button> ' + (TOUR.i ? '<button id="tourBack">Back</button> ' : '') +
     '<button class="primary" id="tourNext">' + (last ? 'Done' : 'Next') + '</button></span></div>';
   $('#tourNext').onclick = () => { if (last) tourEnd(true); else { TOUR.i++; tourShow(); } };
+  $('#tourClose').onclick = () => tourEnd(true);
   const bk = $('#tourBack'); if (bk) bk.onclick = () => { TOUR.i--; tourShow(); };
   $('#tourOff').onclick = () => { ustore('tours', 'off'); tourEnd(true); toast('Tours are off. Switch them on again in Settings, or press Show me how on a screen.'); };
 }
@@ -170,7 +171,7 @@ Object.keys(TOURS).forEach(k => {
     await fn(main);
     if (S.screen !== k && !(k === 'home' && !SCREEN_FN[S.screen])) return;
     tourButton(main, k);
-    if (toursOn() && ustore('tour.' + k) !== 'seen') setTimeout(() => { if (!TOUR.screen && $('.hero', main)) tourStart(k); }, 400);
+    if (toursOn() && ustore('tour.' + k) !== 'seen') setTimeout(() => { if (!TOUR.screen && $('.hero', main)) { ustore('tour.' + k, 'seen'); tourStart(k); } }, 400);  /* 0.63.0: shown by itself once per screen only; Show me how brings it back */
   };
 });
 document.addEventListener('click', e => { if (TOUR.screen && e.target.closest && e.target.closest('.nav a')) tourEnd(false); });

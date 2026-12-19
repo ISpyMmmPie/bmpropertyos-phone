@@ -530,3 +530,12 @@ a.reclink:hover{text-decoration:underline}
 @media print{#recPanel{display:none}}
 .hhacts{min-width:120px}
 .hhacts button{margin:1px 0;display:block;width:100%}
+/* 0.63.0: files link themselves (Add documents card) */
+.ibauto label{display:block;margin:4px 0;font-weight:400;cursor:pointer}
+.ibauto input[type=checkbox]{width:auto!important;margin:0 6px 0 0;vertical-align:middle}
+/* 0.63.0 What do you want to do? */
+.startgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.startbtn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px 14px;border-radius:10px;min-height:96px;white-space:normal;cursor:pointer}
+.startbtn b{font-size:15px}
+.startbtn span{font-size:12.5px;opacity:.8;line-height:1.35}
+.startbtn em{font-style:normal;font-size:11.5px;font-weight:600;background:var(--warn-bg,#fff3cd);color:var(--warn,#8a5a00);border-radius:10px;padding:1px 8px}

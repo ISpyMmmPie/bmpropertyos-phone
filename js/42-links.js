@@ -44,6 +44,8 @@ async function recDraw() {
       g.items.map(i => '<li>' + recLink(i.table, i.id, i.title) + (i.sub ? ' <span class="muted small">' + esc(i.sub) + '</span>' : '') + '</li>').join('') +
       (g.total > g.items.length ? '<li class="muted small">and ' + (g.total - g.items.length) + ' more on its screen</li>' : '') + '</ul></div>').join('') +
     (!r.groups.length ? '<p class="muted small">Nothing else points to this yet.</p>' : '') +
+    ((r.maybe || []).length ? '<div class="recgroup"><h3>Might also belong to</h3><ul>' + r.maybe.map((m, i) => '<li>' + esc(m.label) + ': ' + recLink(m.target, m.key, m.title) +
+      ' <span class="muted small">(' + esc(m.why) + ')</span>' + (isAdmin() ? ' <button class="small" data-recml="' + i + '">Link</button>' : '') + '</li>').join('') + '</ul></div>' : '') +
     (r.can_attach ? docPanel(r.table, String(r.id), 'Documents') : '');
   $('#recX').onclick = recClose;
   const back = $('#recBack');
@@ -56,6 +58,11 @@ async function recDraw() {
     else if (r.table === 'contact' && typeof P !== 'undefined') { P.supplier = +r.id; P.supYear = ''; }
     goTo(r.screen);
   };
+  $$('[data-recml]', p).forEach(b => { b.onclick = async () => {
+    const m = r.maybe[+b.dataset.recml];
+    try { await api('POST', 'doclinks', { action: 'link', document_id: r.id, target: m.target, key: m.key, reason: 'linked from the panel: ' + m.why }); toast('Linked.'); recDraw(); }
+    catch (x) { toast(x.message, true); }
+  }; });
   if (r.can_attach) fillDocPanels(p);
 }
 

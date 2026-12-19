@@ -25,6 +25,20 @@ async function ibUpload(fileList) {
   S.screen = 'inbox'; render();
 }
 
+/* 0.63.0: what the file will link itself to once filed (ticked; untick any that is wrong), and the bank line a new
+   payment is matched to in the same step, as Xero does. Worked out by bmpos/autolink.py from what was read. */
+function ibAutoLinks(it, action) {
+  const L = it.links || { links: [] };
+  const sure = (L.links || []).filter(p => p.sure), maybe = (L.links || []).filter(p => !p.sure);
+  if (!sure.length && !maybe.length) return '';
+  const label = { bank_line: 'Bank payment', contact: 'Supplier', hh_bill: 'Household bill', home_cost: 'Use-of-home cost', mortgage: 'Mortgage', job: 'Repair job', agent_statement: 'Agent statement' };
+  return '<div class="gfield wide ibauto"><span>Links itself to</span>' +
+    sure.map(p => '<label class="ibtick"><input type="checkbox" checked data-al="' + esc(p.target + '|' + p.key) + '"> <b>' + esc(label[p.target] || p.target) + ':</b> ' + esc(p.title) +
+      (p.target === 'bank_line' && L.match_line === +p.key && action === 'bill' ? ' <span class="pill ok">and matched to the new payment</span>' : '') +
+      '<div class="muted small">because ' + esc(p.why) + '</div></label>').join('') +
+    (maybe.length ? '<div class="muted small">Might also be (link it later from the file if so): ' + esc(maybe.map(p => (label[p.target] || p.target) + ' ' + p.title).join('; ')) + '</div>' : '') + '</div>';
+}
+
 function ibCard(it) {
   const d = IB.d, f = it.figures || {}, s = it.suggest || {};
   const kind = IB.open[it.id] && IB.open[it.id].kind || it.kind;
@@ -100,7 +114,7 @@ function ibCard(it) {
     ((f.problems || []).length ? '<div class="gnote warnnote">The balance check did not agree on: ' + esc(f.problems.join(' ')) + ' Check these lines in Reconcile after bringing it in.</div>' : '') +
     (f.corrected ? '<div class="gnote">' + f.corrected + ' line' + (f.corrected === 1 ? ' was' : 's were') + ' turned round (money in / out) so the balance agrees.</div>' : '') +
     ((f.notes || []).length ? '<div class="muted small">' + esc([].concat(f.notes).join(' ')) + '</div>' : '') +
-    '<div class="gfields showmore">' + body + ibField('Reason (for History)', ibIn('reason', ''), true) + '</div>' +
+    '<div class="gfields showmore">' + body + ibAutoLinks(it, action) + ibField('Note for the History (optional)', ibIn('reason', ''), true) + '</div>' +
     '<p class="muted" data-msg="' + it.id + '"></p><div class="row"><button class="primary" data-file="' + it.id + '">File it</button><button data-leave="' + it.id + '">Leave out</button>' +
     (isAdmin() ? '<button data-reread="' + it.id + '" title="Read it again, for example after teaching a template">Read again</button>' : '') +
     (kind !== 'Photo or scan' && action !== 'pay' && isAdmin() ? '<button data-teach="' + it.id + '" title="Click the figures on this document and say what each is; documents in the same layout are then read for you">Teach it this layout</button>' : '') +
@@ -154,6 +168,9 @@ SCREEN_FN.inbox.wire = main => {
     const v = { action, property_id: val('property_id'), date: val('date') };
     if (val('link_to')) { const lt = val('link_to').split('|'); v.link_target = lt[0]; v.link_key = lt[1]; }
     if (v.property_id === 'household' && action === 'bill') v.action = 'document';
+    v.no_link = $$('[data-al]', card).filter(c => !c.checked).map(c => c.dataset.al.split('|'));
+    const ml = (it.links || {}).match_line;
+    if (ml && $$('[data-al]', card).some(c => c.checked && c.dataset.al === 'bank_line|' + ml)) v.match_line = ml;
     if (action === 'bill') {
       const link = $('input[name="link_' + id + '"]:checked', card);
       Object.assign(v, { payee: val('payee'), amount: val('amount'), cat: val('cat'), link_entry_id: link ? link.value : '' });

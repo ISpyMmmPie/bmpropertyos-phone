@@ -74,8 +74,11 @@ SCREEN_FN.reconcile = async main => {
         '<button class="chip' + (RC.month === m ? ' on' : '') + '" data-rmonth="' + m + '">' + mMonth(m) + (months[m].todo ? ' <span class="muted">' + months[m].todo + ' to do</span>' : ' ✓') + '</button>').join('') + '</div>' : '') +
       '<div class="card">' + (Object.keys(groups).sort().reverse().map(g => '<div class="mgroup"><div class="mhead"><b>' + mMonth(g) + '</b><span class="muted small">' + groups[g].length + ' line' + (groups[g].length === 1 ? '' : 's') + '</span></div>' +
         groups[g].map(l => rcLine(l, admin)).join('') + '</div>').join('') ||
-        '<p class="muted">' + (v.lines.length ? (RC.show === 'to_do' ? 'Everything here is reconciled.' : 'Nothing to show.') : 'No statement lines yet' + (RC.allYears ? '' : ' in ' + esc(P.year)) + '. Bring in a statement.') + '</p>') + '</div>');
+        (!RC.allYears && ((d.accounts.find(a => a.id === v.account.id) || {}).to_do || 0) > todo ?       /* 0.63.0: the work is in another year: say so */
+          '<p>' + (((d.accounts.find(a => a.id === v.account.id) || {}).to_do || 0) - todo) + ' line(s) to do are in another tax year. <button class="primary" id="rcShowAll">Show every year</button></p>' :
+        '<p class="muted">' + (v.lines.length ? (RC.show === 'to_do' ? 'Everything here is reconciled.' : 'Nothing to show.') : 'No statement lines yet' + (RC.allYears ? '' : ' in ' + esc(P.year)) + '. Bring in a statement.') + '</p>')) + '</div>');
   $('#rcAll').onchange = e => { RC.allYears = e.target.checked; render(); };
+  const sa = $('#rcShowAll'); if (sa) sa.onclick = () => { RC.allYears = true; render(); };
   $$('[data-racc]', main).forEach(b => { b.onclick = () => { RC.account = +b.dataset.racc; render(); }; });
   $$('[data-rshow]', main).forEach(b => { b.onclick = () => { RC.show = b.dataset.rshow; render(); }; });
   $$('[data-rmonth]', main).forEach(b => { b.onclick = () => { RC.month = b.dataset.rmonth || null; render(); }; });

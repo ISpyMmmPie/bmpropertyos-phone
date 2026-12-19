@@ -47,6 +47,8 @@ function toast(text, bad) {
 
 /* A small form in a window. fields: [{name,label,type,value,required}]. Resolves with the values, or null if cancelled. */
 function ask(title, text, fields, okLabel) {
+  /* 0.63.0: a reason for the History is never a must: left empty, the dialog's own title is kept as the reason */
+  fields = fields.map(f => f.name === 'reason' ? Object.assign({}, f, { required: false, label: String(f.label).replace(/\s*\(for (the )?History\)/i, '') + ' (optional)' }) : f);
   return new Promise(done => {
     const m = $('#modal');
     m.innerHTML = '<div class="card form" role="dialog" aria-modal="true"><h2>' + esc(title) + '</h2>' +
@@ -65,6 +67,7 @@ function ask(title, text, fields, okLabel) {
       for (const f of fields) {
         v[f.name] = $('[name="' + f.name + '"]', m).value;
         if (f.required && !v[f.name].trim()) { $('#askMsg').textContent = f.label + ' is needed.'; return; }
+        if (f.name === 'reason' && v.reason.trim().length < 3) v.reason = title;
       }
       close(v);
     };
