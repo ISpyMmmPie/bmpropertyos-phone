@@ -26,6 +26,10 @@ function sectionOf(screen) { return SECTIONS.find(s => s[0] === areaOf(screen)) 
 /* what the Everyday view shows: day-to-day tasks only. The Full view shows everything. */
 const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'household', 'hhbills', 'hhspend', 'hhshared', 'hhpersonal', 'money', 'reconcile', 'import', 'agents', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'wealth', 'values', 'loans', 'settings', 'users']);
 
+/* 0.65.0: screens reached from another screen rather than the menu (one way in: Add documents takes every file and
+   shows what waits behind these). They show in the menu only while open. */
+const BEHIND = new Set(['import', 'drive', 'mail', 'intake', 'templates']);
+
 /* plain names for the screens (the old name stays in the help where it differs) */
 const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',
   yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier' };
@@ -107,7 +111,7 @@ navHtml = function () {   // 0.56.0: the menu of the section you are in; the oth
   if (!isAdmin()) delete label.developer;          // 0.36.0: the Developer page is for administrators
   const every = viewNow() === 'everyday';
   const used = new Set();
-  const groups = NAV_GROUPS.map(g => [g[0], g[1].filter(k => label[k] && used.add(k) && (!every || EVERYDAY.has(k)))]);
+  const groups = NAV_GROUPS.map(g => [g[0], g[1].filter(k => label[k] && used.add(k) && (!every || EVERYDAY.has(k)) && (!BEHIND.has(k) || S.screen === k))]);
   const rest = Object.keys(label).filter(k => !used.has(k) && !every);
   if (rest.length) groups.push(['More', rest]);
   const sw = '<div class="viewswitch" role="group" aria-label="View"><button data-v="everyday" class="' + (every ? 'on' : '') + '" title="The day-to-day screens only">Everyday</button>' +

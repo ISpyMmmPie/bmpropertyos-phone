@@ -130,8 +130,14 @@ SCREEN_FN.reconcile = async main => {
   const fi = $('#rcFile');
   if (fi) fi.onchange = async () => {
     const f = fi.files[0];
-    if (!f) return;
-    const file = { field: 'file0', filename: f.name, b64: await fileToB64(f) };
+    if (f) bringIn({ field: 'file0', filename: f.name, b64: await fileToB64(f) }, f);
+  };
+  /* 0.65.0: a statement dropped on Add documents arrives here with its account chosen */
+  if (RC.pending && v && v.account.id === RC.pending.account) {
+    const pd = RC.pending; RC.pending = null;
+    setTimeout(() => bringIn(pd.file, { name: pd.name }), 0);
+  } else if (RC.pending && !v) RC.pending = null;
+  async function bringIn(file, f) {
     let pv;
     try { pv = await api('POST', 'bank', { action: 'preview', account: v.account.id }, [file]); } catch (x) { toast(x.message, true); return; }
     const cols = Object.entries(pv.columns).map(([k, n]) => esc(n)).join(', ');
@@ -143,5 +149,5 @@ SCREEN_FN.reconcile = async main => {
       [{ name: 'reason', label: 'Reason (kept in the History of changes)', value: 'statement ' + f.name }], pv.new ? 'Bring in' : 'Close');
     if (!r || !pv.new) return;
     try { const x = await api('POST', 'bank', { action: 'bring_in', account: v.account.id, reason: r.reason }, [file]); RC.show = 'to_do'; toast(x.added + ' lines brought in.'); render(); } catch (e) { toast(e.message, true); }
-  };
+  }
 };

@@ -10,7 +10,42 @@ const ibOpts = (list, v) => list.map(o => { const ov = Array.isArray(o) ? o[0] :
 const ibField = (label, html, wide) => '<label class="gfield' + (wide ? ' wide' : '') + '"><span>' + esc(label) + '</span>' + html + '</label>';
 const ibIn = (n, v, type) => '<input name="' + n + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '"' + (n === 'amount' || n.endsWith('_p') ? ' inputmode="decimal"' : '') + '>';
 
+/* 0.65.0: one way in. Every file comes through here and goes where it belongs: PDFs and photos are read on this
+   screen; a bank statement or cashbook (CSV or Excel) goes to Reconcile or Import money with the file already
+   chosen; a records file goes to Bring in records and an update pack to Updates (both kept in the Updates folder). */
+const IB_SHEET = /\.(csv|txt|xlsx|xlsm)$/i, IB_UPD = /\.(json|zip)$/i;
 async function ibUpload(fileList) {
+  const list = Array.from(fileList || []);
+  const sheets = list.filter(f => IB_SHEET.test(f.name)), upd = list.filter(f => IB_UPD.test(f.name));
+  for (const f of upd) await ibToUpdates(f);
+  for (const f of sheets) await ibSheet(f);
+  const rest = list.filter(f => !IB_SHEET.test(f.name) && !IB_UPD.test(f.name));
+  if (rest.length) return ibAddDocs(rest);
+}
+async function ibToUpdates(f) {
+  try {
+    const r = await api('POST', 'intake', { action: 'drop' }, [{ field: 'file0', filename: f.name, b64: await fileToB64(f) }]);
+    if (r.kind === 'records') { toast(f.name + ' is a records file: tick what to bring in.'); IN.sha = r.sha; IN.ticked = new Set(); IN.check = ''; IN.show = 'waiting'; S.screen = 'intake'; }
+    else { toast(f.name + ' is in the Updates folder: check its code, then apply it.'); S.screen = 'updates'; }
+    render();
+  } catch (x) { toast(x.message, true); }
+}
+async function ibSheet(f) {
+  const d = IB.d || await api('GET', 'docinbox');
+  const accts = (d.accounts || []).map(a => [String(a.id), 'A bank statement for ' + a.name]);
+  const v = await ask('What is ' + f.name + '?', 'A spreadsheet or CSV file can be a bank statement or a list of payments (a cashbook). Choose which, and it opens in the right place with the file ready.', [
+    { name: 'what', label: 'It is', type: 'select', opts: accts.concat([['cashbook', 'A list of payments for a property (a cashbook)']]), value: accts.length ? accts[0][0] : 'cashbook' }], 'Open it');
+  if (!v) return;
+  const file = { field: 'file0', filename: f.name, b64: await fileToB64(f) };
+  if (v.what === 'cashbook') {
+    IM.file = file; IM.res = null; IM.pv = null;
+    try { IM.pv = await api('POST', 'import', { action: 'preview' }, [file]); } catch (x) { toast(x.message, true); return; }
+    S.screen = 'import'; return render();
+  }
+  RC.account = +v.what; RC.pending = { file, name: f.name, account: +v.what };
+  S.screen = 'reconcile'; render();
+}
+async function ibAddDocs(fileList) {
   const files = [];
   for (let i = 0; i < fileList.length; i++) {
     if (fileList[i].size > 20 * 1024 * 1024) { toast(fileList[i].name + ' is over 20 MB: not added.', true); continue; }
@@ -121,12 +156,20 @@ function ibCard(it) {
     '</div></div></div>';
 }
 
+function ibElsewhere(e) {
+  const rows = [['drive', e.drive, 'bills found in Google Drive'], ['mail', e.mail, 'emails from your contacts'],
+    ['phone', e.phone, 'entries sent from the phone'], ['intake', e.intake, 'records from a records file']].filter(r => r[1]);
+  if (!rows.length) return '';
+  return '<div class="card ibelse"><h3>Also waiting for you</h3>' + rows.map(r => '<div class="missrow"><span><b>' + r[1] + '</b> ' + esc(r[2]) + '</span><button data-ibgo="' + r[0] + '">Look at them</button></div>').join('') + '</div>';
+}
+
 SCREEN_FN.inbox = async main => {
   const d = IB.d = await api('GET', 'docinbox');
   main.innerHTML = '<div class="hero"><div><h1>Add documents</h1><div class="sub">Drop any bill, statement, certificate, payslip, agreement or photo here. ' +
     'The program works out what it is, reads it and suggests where it belongs; you check each card and file it.</div></div></div>' +
-    (isAdmin() ? '<label class="ibdrop" id="ibDrop"><input type="file" id="ibFile" multiple accept=".pdf,image/*" hidden>' +
-      '<b>Drop files here</b><span>or click to choose them (PDFs and photos, up to 20 MB each). Everything stays on this PC.</span></label>' : '') +
+    (isAdmin() ? '<label class="ibdrop" id="ibDrop"><input type="file" id="ibFile" multiple accept=".pdf,image/*,.csv,.txt,.xlsx,.xlsm,.json,.zip" hidden>' +
+      '<b>Drop any file here</b><span>or click to choose. Bills, receipts, certificates, payslips and photos are read here. Bank statements (PDF, CSV or Excel), cashbooks, ' +
+      'records files and update packs are sent to the right place for you. Everything stays on this PC.</span></label>' : '') + ibElsewhere(d.elsewhere || {}) +
     '<h2>Waiting <span class="muted small">' + d.waiting.length + '</span></h2>' +
     (d.waiting.length ? d.waiting.map(ibCard).join('') : '<p class="muted">Nothing waiting.</p>') +
     (d.done.length ? '<div class="card"><h2>Recently dealt with</h2>' + d.done.map(r => '<div class="missrow"><span>' + esc(r.name) + ' <span class="muted small">' +
@@ -144,6 +187,7 @@ SCREEN_FN.inbox = async main => {
     try { const r = await api('GET', 'docinbox?photo=' + el.dataset.photo); el.innerHTML = '<img alt="" src="data:' + r.mime + ';base64,' + r.b64 + '">'; }
     catch (x) { el.textContent = x.message; }
   });
+  $$('[data-ibgo]', main).forEach(b => { b.onclick = () => { S.screen = b.dataset.ibgo; render(); }; });
   $$('[data-ibview]', main).forEach(b => { b.onclick = () => viewDoc(null, +b.dataset.ibview); });
   $$('[data-open]', main).forEach(b => { b.onclick = async () => { try { await api('POST', 'docinbox', { action: 'open', id: +b.dataset.open }); } catch (x) { toast(x.message, true); } }; });
   SCREEN_FN.inbox.wire(main);
