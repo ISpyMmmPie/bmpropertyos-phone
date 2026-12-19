@@ -102,7 +102,7 @@ function tyWire(main, d) {
   const copy = async text => { try { await navigator.clipboard.writeText(text); toast('Copied ' + text.slice(0, 40) + '. Paste it into HMRC\'s page.'); } catch (e) { toast('Could not copy: select it and copy by hand.', true); } };
   $$('[data-tycopy]', main).forEach(b => { b.onclick = () => copy(b.dataset.tycopy); });
   const pr = $('#tyPrint'); if (pr) pr.onclick = () => window.print();
-  const sec = d.ret.sections.find(s => s.key === TY.sec);
+  const sec = d.ret ? d.ret.sections.find(s => s.key === TY.sec) : null;     // 0.68.0: no owner yet, no return
   const t = $('#tyTick');
   if (t) t.onclick = async () => {
     const v = await ask('Mark "' + sec.title + '" checked', 'Tick it once every figure here agrees with your documents (or with what you typed into HMRC\'s page).',

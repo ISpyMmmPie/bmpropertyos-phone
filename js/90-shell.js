@@ -30,29 +30,38 @@ const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documen
    shows what waits behind these). They show in the menu only while open. */
 const BEHIND = new Set(['import', 'drive', 'mail', 'intake', 'templates',
   'kpis', 'progress', 'checks',                    // 0.67.0: on Home (key figures, the to-do list and its checks)
-  'users', 'google', 'diagnostics', 'developer']); // 0.67.0: tabs of Settings
+  'users', 'google', 'diagnostics', 'developer',   // 0.67.0: tabs of Settings
+  'owners', 'sa100', 'compare', 'yearend', 'packs', 'rules',   // 0.68.0: steps of the Tax year workspace
+  'scenarios', 'planner', 'retire']);              // 0.68.0: tabs of Plans
 
-/* 0.67.0: Settings is one screen with tabs; each tab is the screen it always was */
+/* 0.67.0: one screen with tabs, where each tab is the screen it always was: Settings (0.67.0), the Tax year
+   workspace and its steps, and Plans (0.68.0). Not on the phone, which has its own tabs. */
+function tabGroup(tabs, cls, phoneToo) {
+  tabs.forEach(t => {
+    const fn = SCREEN_FN[t[0]];
+    if (!fn) return;
+    SCREEN_FN[t[0]] = async main => {
+      await fn(main);
+      if (S.screen !== t[0] || $('.' + cls, main) || (!phoneToo && typeof PHONE !== 'undefined')) return;
+      const bar = document.createElement('div');
+      bar.className = 'tabs grouptabs ' + cls + ' noprint';
+      bar.innerHTML = tabs.filter(x => SCREEN_FN[x[0]] && (x[0] !== 'developer' || isAdmin()))
+        .map(x => '<a data-gtab="' + x[0] + '" class="' + (x[0] === t[0] ? 'on' : '') + '">' + esc(x[1]) + '</a>').join('');
+      main.prepend(bar);
+      $$('[data-gtab]', bar).forEach(a => { a.onclick = () => { S.screen = a.dataset.gtab; render(); }; });
+    };
+  });
+}
 const SET_TABS = [['settings', 'Settings'], ['users', 'Users and sign-in'], ['google', 'Google account'], ['diagnostics', 'Health and backups'],
   ['updates', 'Updates'], ['history', 'History of changes'], ['developer', 'Developer']];
-SET_TABS.forEach(t => {
-  const fn = SCREEN_FN[t[0]];
-  if (!fn) return;
-  SCREEN_FN[t[0]] = async main => {
-    await fn(main);
-    if (S.screen !== t[0] || $('.settabs', main) || typeof PHONE !== 'undefined') return;   // the phone has no Settings
-    const bar = document.createElement('div');
-    bar.className = 'tabs settabs noprint';
-    bar.innerHTML = SET_TABS.filter(x => SCREEN_FN[x[0]] && (x[0] !== 'developer' || isAdmin()))
-      .map(x => '<a data-settab="' + x[0] + '" class="' + (x[0] === t[0] ? 'on' : '') + '">' + esc(x[1]) + '</a>').join('');
-    main.prepend(bar);
-    $$('[data-settab]', bar).forEach(a => { a.onclick = () => { S.screen = a.dataset.settab; render(); }; });
-  };
-});
+tabGroup(SET_TABS, 'settabs');
+tabGroup([['taxyear', 'The return, step by step'], ['owners', 'Tax summary'], ['sa100', 'Self Assessment figures'], ['compare', 'Compare with the accountants'],
+  ['yearend', 'Quarters and year end'], ['packs', 'Accountant packs'], ['rules', 'Rules and sources']], 'taxtabs');
+tabGroup([['forecast', 'Next 12 months'], ['planner', 'Buy another property'], ['scenarios', 'Sell, refinance or release equity'], ['retire', 'Retirement']], 'plantabs');
 
 /* plain names for the screens (the old name stays in the help where it differs) */
 const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',
-  yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier', reconcile: 'Bank' };
+  yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier', reconcile: 'Bank', forecast: 'Plans' };
 SCREENS.forEach(s => { if (PLAIN_NAMES[s[0]]) s[1] = PLAIN_NAMES[s[0]]; });
 
 NAV_GROUPS.length = 0;
