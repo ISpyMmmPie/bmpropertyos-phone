@@ -15,17 +15,23 @@ const ML = { show: 'new', days: 90 };
 
 /* ---------------------------------------------------------------- Contacts */
 SCREEN_FN.contacts = async main => {
-  const d = await api('GET', 'contacts');
+  const d = await api('GET', 'contacts');      // spent: this tax year
   const props = [['', '(any)']].concat(d.properties.map(p => [String(p.id), p.ref || p.address]));
   const propOf = id => { const p = d.properties.find(x => x.id === id); return p ? (p.ref || p.address) : ''; };
   const noMail = d.contacts.filter(c => !c.emails).length;
+  /* 0.64.0: everyone you pay gets a contact by itself (bmpos/autocontacts.py), and what you spent with each is here,
+     so Contacts and Suppliers are one list. */
   main.innerHTML = '<h1>Contacts</h1>' +
-    '<p class="muted">The people you deal with. Emails are read only from the addresses on this list (see <a data-go="mail">Emails</a>). ' +
+    '<p class="muted">Everyone you pay or deal with. A contact is made for you from each payment, bill, bank line, repair job and mortgage, so you do not need to add firms by hand. ' +
+    'Click a name to see every payment and document. Emails are read only from the addresses on this list (see <a data-go="mail">Emails</a>). ' +
     'Click a cell to change it; separate two addresses with a comma. To take in everyone at a firm (several people at the letting agent), type the domain instead, for example @martinco.com.</p>' +
-    '<div class="card">' + (isAdmin() ? '<div class="row"><button class="primary" id="cAdd">Add a contact…</button></div>' : '') +
+    '<div class="card">' + (isAdmin() ? '<div class="row"><button class="primary" id="cAdd">Add a contact…</button><button id="cMake" title="Make a contact for every name in your records that has none (this also happens by itself after each change)">Make contacts now</button>' +
+      '<button id="cMerge" title="The same firm twice? Keep one: the other\'s payments, bills and documents move to it">Merge two contacts…</button></div>' : '') +
+    (d.auto ? '<p class="pill">' + d.auto + ' contact' + (d.auto === 1 ? ' was' : 's were') + ' made automatically. Check the name and role, then press Looks right.</p>' : '') +
     (noMail ? '<p class="pill warn">' + noMail + ' contact' + (noMail === 1 ? ' has' : 's have') + ' no email address yet, so no emails are read from them.</p>' : '') +
     grid('contactGrid', [
-      { key: 'name', label: 'Name', width: 180, edit: true },
+      { key: 'name', label: 'Name', width: 200, edit: true, render: r => '<a class="reclink" data-csup="' + r.id + '">' + esc(r.name) + '</a>' + (r.auto ? ' ' + pill('Made automatically', 'warn') : '') },
+      { key: 'spent', label: 'Spent ' + esc(d.year), width: 110, num: true, render: r => (r.property_p + r.home_p) ? pounds(r.property_p + r.home_p) : '<span class="muted">-</span>' },
       { key: 'role', label: 'Role', width: 200, edit: true, opts: d.roles },
       { key: 'company', label: 'Company', width: 180, edit: true },
       { key: 'emails', label: 'Email addresses', width: 260, edit: true, render: r => r.emails ? esc(r.emails) : pill('none', 'warn') },
@@ -33,7 +39,7 @@ SCREEN_FN.contacts = async main => {
       { key: 'property_id', label: 'Property', width: 150, edit: true, opts: props, render: r => esc(propOf(r.property_id) || 'any') },
       { key: 'paid_as', label: 'Also paid as (in Money in and out)', width: 220, edit: true },
       { key: 'notes', label: 'Notes', width: 200, edit: true },
-      { key: 'x', label: '', width: 190, render: r => '<button data-csup="' + r.id + '">Spending</button>' + (isAdmin() ? ' <button data-carch="' + r.id + '">Archive</button>' : '') }],
+      { key: 'x', label: '', width: 230, render: r => (isAdmin() && r.auto ? '<button data-cok="' + r.id + '">Looks right</button> ' : '') + (isAdmin() ? '<button data-carch="' + r.id + '">Archive</button>' : '') }],
       d.contacts, isAdmin() ? editRec('contact') : null) + '</div>' +
     (d.suggestions.length ? '<div class="card"><h3>Names already in your records</h3>' +
       '<p class="muted">From repair jobs, agent statements, certificates and mortgages. Tick the ones to add, check the role, then add their email address on the list above.</p>' +
@@ -42,7 +48,22 @@ SCREEN_FN.contacts = async main => {
         d.roles.map(r => '<option' + (r === s.role ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select></td><td class="muted small">' + esc(s.where) + '</td></tr>').join('') +
       '</tbody></table>' + (isAdmin() ? '<div class="row"><button id="sgAdd">Add the ticked names</button></div>' : '') + '</div>' : '');
   $$('[data-go]', main).forEach(a => { a.onclick = () => { S.screen = a.dataset.go; render(); }; });
-  $$('[data-csup]', main).forEach(b => { b.onclick = () => { P.supplier = +b.dataset.csup; P.supYear = ''; S.screen = 'suppliers'; render(); }; });   // 0.45.0
+  $$('[data-csup]', main).forEach(b => { b.onclick = e => { e.stopPropagation(); P.supplier = +b.dataset.csup; P.supYear = ''; S.screen = 'suppliers'; render(); }; });   // 0.45.0
+  $$('[data-cok]', main).forEach(b => { b.onclick = async () => { try { await api('POST', 'suppliers', { action: 'looks_right', contact: +b.dataset.cok }); render(); } catch (x) { toast(x.message, true); } }; });
+  const mk = $('#cMake');
+  if (mk) mk.onclick = async () => {
+    try { const r = await api('POST', 'suppliers', { action: 'make' }); toast(r.made ? r.made + ' contact' + (r.made === 1 ? '' : 's') + ' made.' : 'Every name already has a contact.'); render(); } catch (x) { toast(x.message, true); }
+  };
+  const mg = $('#cMerge');
+  if (mg) mg.onclick = async () => {
+    const opts = d.contacts.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => [String(c.id), c.name + (c.role ? ' (' + c.role + ')' : '')]);
+    const v = await ask('Merge two contacts', 'The one you keep gets the other\'s names (as Also paid as), household bills, emails and documents. The other is archived. You can put it back from the History of changes.', [
+      { name: 'keep', label: 'Keep', type: 'select', opts, required: true },
+      { name: 'drop', label: 'Fold into it', type: 'select', opts, required: true },
+      { name: 'reason', label: 'Note for the History' }], 'Merge');
+    if (!v) return;
+    try { await api('POST', 'suppliers', { action: 'merge', keep: +v.keep, drop: +v.drop, reason: v.reason || '' }); toast('Merged.'); render(); } catch (x) { toast(x.message, true); }
+  };
   $$('[data-carch]', main).forEach(b => { b.onclick = async () => { if (await archiveIt('contact', +b.dataset.carch, 'this contact')) render(); }; });
   const add = $('#cAdd');
   if (add) add.onclick = async () => {

@@ -24,11 +24,11 @@ const SEC_LAST = {};                 // the screen last used in each section, so
 function areaOf(screen) { return (AREAS.find(a => a[1].includes(screen)) || AREAS[0])[0]; }
 function sectionOf(screen) { return SECTIONS.find(s => s[0] === areaOf(screen)) || null; }
 /* what the Everyday view shows: day-to-day tasks only. The Full view shows everything. */
-const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'household', 'hhbills', 'hhspend', 'hhshared', 'hhpersonal', 'money', 'reconcile', 'import', 'suppliers', 'agents', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'wealth', 'values', 'loans', 'settings', 'users']);
+const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'household', 'hhbills', 'hhspend', 'hhshared', 'hhpersonal', 'money', 'reconcile', 'import', 'agents', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'wealth', 'values', 'loans', 'settings', 'users']);
 
 /* plain names for the screens (the old name stays in the help where it differs) */
 const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',
-  yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups' };
+  yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier' };
 SCREENS.forEach(s => { if (PLAIN_NAMES[s[0]]) s[1] = PLAIN_NAMES[s[0]]; });
 
 NAV_GROUPS.length = 0;
