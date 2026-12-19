@@ -31,11 +31,16 @@ function rcLine(ln, admin) {
     right = (s.length ? s.map(x => '<div class="rcsug"><div class="grow">' + rcEntry(x) + (x.days ? '<div class="muted small">' + x.days + ' day' + (x.days === 1 ? '' : 's') + ' apart</div>' : '') + '</div>' +
         (admin ? '<button class="primary" data-rmatch="' + ln.id + ':' + x.id + '">Match</button>' : '') + '</div>').join('')
       : '<p class="muted small">No payment in Money in and out has this amount within 10 days.</p>') + rcLast(ln, admin) +
-      (admin ? '<div class="row"><button data-rnew="' + ln.id + '">Record as a new payment…</button> <button data-raside="' + ln.id + '">Not for the properties…</button></div>' : '');
+      (ln.hh ? '<div class="rcsug rchh"><div class="grow">' + (admin ? '<label class="inline"><input type="checkbox" class="rchhtick" data-line="' + ln.id + '"> ' : '') +
+        '<span class="muted">For the house:</span> <b>' + esc(ln.hh.cat) + '</b>' + (admin ? '</label>' : '') + '<div class="muted small">' + esc(ln.hh.why) + '</div></div>' +
+        (admin ? '<button class="primary" data-rhhok="' + ln.id + '">Save</button>' : '') + '</div>' : '') +
+      (admin ? '<div class="row"><button data-rnew="' + ln.id + '">For a property: record it…</button> <button data-rhh="' + ln.id + '">For the house or me…</button>' +
+        (ln.amount_p < 0 ? ' <button data-rshare="' + ln.id + '" title="Put it on the shared-costs tab: the other person owes their part">Share it…</button>' : '') + '</div>' : '');
   } else {
-    right = '<div class="rcsug"><div class="grow">' + pill(ln.state_label, ln.state === 'not_property' ? '' : 'ok') + ' ' +
-      (ln.entry ? rcEntry(ln.entry) + (ln.entry.archived_now ? ' ' + pill('payment archived', 'warn') : '') : '<span class="muted small">' + esc(ln.note || '') + '</span>') + '</div>' +
-      (ln.entry ? '<button data-rdocs="' + ln.entry.id + '">' + (ln.entry.docs ? 'Invoice (' + ln.entry.docs + ')' : (admin ? 'Add invoice' : 'No invoice')) + '</button> <button data-ropen="' + ln.id + '">Open</button> <button data-rec="entry:' + ln.entry.id + '" title="Everything connected to this payment">Connections</button>' : '') + (admin ? ' <button data-rundo="' + ln.id + '">Undo</button>' : '') + '</div>';
+    right = '<div class="rcsug"><div class="grow">' + pill(ln.hh_cat ? 'For the house' : ln.state_label, ln.state === 'not_property' ? '' : 'ok') + ' ' +
+      (ln.entry ? rcEntry(ln.entry) + (ln.entry.archived_now ? ' ' + pill('payment archived', 'warn') : '')
+        : ln.hh_cat ? '<b>' + esc(ln.hh_cat) + '</b>' + (ln.hh_bill ? ' <span class="muted small">' + esc(ln.hh_bill) + '</span>' : '') : '<span class="muted small">' + esc(ln.note || '') + '</span>') + '</div>' +
+      (ln.entry ? '<button data-rdocs="' + ln.entry.id + '">' + (ln.entry.docs ? 'Invoice (' + ln.entry.docs + ')' : (admin ? 'Add invoice' : 'No invoice')) + '</button> <button data-ropen="' + ln.id + '">Open</button> <button data-rec="entry:' + ln.entry.id + '" title="Everything connected to this payment">Connections</button>' : '') + (admin ? ' <button data-rundo="' + ln.id + '"' + (ln.hh_cat ? ' data-rhhun="1"' : '') + '>Undo</button>' : '') + '</div>';
   }
   return '<div class="rcline' + (ln.state === 'to_do' ? '' : ' done') + '"><div class="rcbank"><div class="mdate" style="min-width:92px">' + ukDate(ln.date) + '</div>' +
     '<div class="grow"><b>' + esc(ln.payee || '(no name)') + '</b><div class="muted small">' + esc(ln.details || '') + '</div></div><div class="mamt">' + rcAmt(ln.amount_p) + '</div></div>' +
@@ -56,7 +61,7 @@ SCREEN_FN.reconcile = async main => {
   const groups = {};
   lines.forEach(l => { (groups[l.date.slice(0, 7)] = groups[l.date.slice(0, 7)] || []).push(l); });
   const c = v ? v.counts : {}, todo = c.to_do || 0, done = (c.matched || 0) + (c.created || 0);
-  main.innerHTML = '<div class="hero"><div><h1>Reconcile</h1><div class="sub">Match each line of your bank statement to Money in and out, as in Xero. Nothing is matched until you press Match.</div></div>' +
+  main.innerHTML = '<div class="hero"><div><h1>Bank</h1><div class="sub">Every line of your bank statements, each answered once, as in Xero: a property payment (match or record it), or for the house or you (a household category). Nothing is saved until you press a button.</div></div>' +
     '<div class="row">' + yearPicker(render) + '<label class="row inline"><input type="checkbox" id="rcAll"' + (RC.allYears ? ' checked' : '') + ' style="width:auto"> Every year</label></div></div>' +
     '<div class="row mfilters">' + d.accounts.map(a => '<button class="chip' + (v && a.id === v.account.id ? ' on' : '') + '" data-racc="' + a.id + '">' + esc(a.name) +
       (a.last4 ? ' ··' + esc(a.last4) : '') + (a.to_do ? ' <span class="muted">' + a.to_do + ' to do</span>' : '') + '</button>').join('') +
@@ -72,6 +77,8 @@ SCREEN_FN.reconcile = async main => {
         '. Usually a statement is missing for those dates: bring it in. Nothing has been changed.</span></div>' : '') +
       (Object.keys(months).length > 1 ? '<div class="row mfilters"><button class="chip' + (RC.month ? '' : ' on') + '" data-rmonth="">All months</button>' + Object.keys(months).sort().map(m =>
         '<button class="chip' + (RC.month === m ? ' on' : '') + '" data-rmonth="' + m + '">' + mMonth(m) + (months[m].todo ? ' <span class="muted">' + months[m].todo + ' to do</span>' : ' ✓') + '</button>').join('') + '</div>' : '') +
+      (admin && lines.some(l => l.hh && l.state === 'to_do') ? '<div class="row noprint"><span class="muted small">Lines that look like household costs show a suggestion.</span><span class="grow"></span>' +
+        '<button id="rcHhAll">Tick every household suggestion</button><button class="primary" id="rcHhSave">Save the ticked</button></div>' : '') +
       '<div class="card">' + (Object.keys(groups).sort().reverse().map(g => '<div class="mgroup"><div class="mhead"><b>' + mMonth(g) + '</b><span class="muted small">' + groups[g].length + ' line' + (groups[g].length === 1 ? '' : 's') + '</span></div>' +
         groups[g].map(l => rcLine(l, admin)).join('') + '</div>').join('') ||
         (!RC.allYears && ((d.accounts.find(a => a.id === v.account.id) || {}).to_do || 0) > todo ?       /* 0.63.0: the work is in another year: say so */
@@ -85,7 +92,37 @@ SCREEN_FN.reconcile = async main => {
   $$('[data-rdocs]', main).forEach(b => { b.onclick = () => docDialog('entry', +b.dataset.rdocs, 'Invoices and documents for this payment'); });
   const post = async (body, msg) => { try { await api('POST', 'bank', body); toast(msg); render(); } catch (x) { toast(x.message, true); } };
   $$('[data-rmatch]', main).forEach(b => { b.onclick = () => { const [l, e] = b.dataset.rmatch.split(':'); post({ action: 'match', line: +l, entry: +e }, 'Matched. Undo is beside it.'); }; });
-  $$('[data-rundo]', main).forEach(b => { b.onclick = () => post({ action: 'undo', line: +b.dataset.rundo }, 'Back to To do. A payment recorded from it is still in Money in and out.'); });
+  $$('[data-rundo]', main).forEach(b => { b.onclick = async () => {
+    if (b.dataset.rhhun) { try { await api('POST', 'household', { action: 'uncategorise', line: +b.dataset.rundo, reason: 'household answer taken off' }); toast('Back to To do.'); render(); } catch (x) { toast(x.message, true); } return; }
+    post({ action: 'undo', line: +b.dataset.rundo }, 'Back to To do. A payment recorded from it is still in Money in and out.');
+  }; });
+  /* 0.66.0: one Bank screen. A line not for a property is answered here for the house (category and bill), the
+     suggestions can be ticked and saved together, and a cost can go on the shared tab: Spending only shows them. */
+  const hhSave = async (items, msg) => { try { const r = await api('POST', 'household', { action: 'categorise_many', items, reason: 'answered on Bank' }); toast(msg || (r.saved + ' saved. Undo is beside each.')); render(); } catch (x) { toast(x.message, true); } };
+  $$('[data-rhhok]', main).forEach(b => { b.onclick = () => { const l = v.lines.find(x => x.id === +b.dataset.rhhok); hhSave([{ line: l.id, cat: l.hh.cat, bill: l.hh.bill_id }], 'Saved for the house.'); }; });
+  const tk = $('#rcHhSave');
+  if (tk) tk.onclick = () => {
+    const items = $$('.rchhtick', main).filter(c => c.checked).map(c => { const l = v.lines.find(x => x.id === +c.dataset.line); return { line: l.id, cat: l.hh.cat, bill: l.hh.bill_id }; });
+    if (!items.length) return toast('Tick the suggestions to save first.', true);
+    hhSave(items);
+  };
+  const ta = $('#rcHhAll'); if (ta) ta.onclick = () => $$('.rchhtick', main).forEach(c => { c.checked = true; });
+  $$('[data-rhh]', main).forEach(b => { b.onclick = async () => {
+    const l = v.lines.find(x => x.id === +b.dataset.rhh);
+    const r = await ask('For the house or me', ukDate(l.date) + ' · ' + esc(l.payee || '') + ' · ' + pounds(Math.abs(l.amount_p)) + (l.amount_p > 0 ? ' in' : ' out') +
+      '. Household and personal money, savings and moves between your own accounts all go here. It is then counted on Household, never as a property payment.', [
+      { name: 'cat', label: 'What it is', type: 'select', opts: d.hh_cats, value: l.hh ? l.hh.cat : (l.amount_p > 0 ? 'Income' : '') },
+      { name: 'bill', label: 'The household bill it pays (if any)', type: 'select', opts: [['', 'None']].concat(d.hh_bills.map(x => [x.id, x.name])), value: l.hh && l.hh.bill_id ? l.hh.bill_id : '' }], 'Save');
+    if (r) hhSave([{ line: l.id, cat: r.cat, bill: r.bill || null }], 'Saved for the house.');
+  }; });
+  $$('[data-rshare]', main).forEach(b => { b.onclick = async () => {
+    const l = v.lines.find(x => x.id === +b.dataset.rshare);
+    const sd = await api('GET', 'hhshared');
+    if (sd.people.length < 2) return toast('Shared costs need two people: add the second on Owners.', true);
+    const payer = v.account.person_id || sd.people[0].id;
+    if (await shAdd(sd, 'Shared cost', { what: l.payee || 'Shared cost', amount: poundsRaw(-l.amount_p), on_date: ukDate(l.date), owed_to_id: payer,
+      owed_by_id: (sd.people.find(p => p.id !== payer) || {}).id, category: (l.hh && l.hh.cat) || '', bank_line_id: l.id })) render();
+  }; });
   $$('[data-ropen]', main).forEach(b => { b.onclick = () => { const l = v.lines.find(x => x.id === +b.dataset.ropen); moneyDrawer(l.entry, render); }; });
   $$('[data-raside]', main).forEach(b => {
     b.onclick = async () => {

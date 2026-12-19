@@ -32,7 +32,7 @@ const BEHIND = new Set(['import', 'drive', 'mail', 'intake', 'templates']);
 
 /* plain names for the screens (the old name stays in the help where it differs) */
 const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',
-  yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier' };
+  yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier', reconcile: 'Bank' };
 SCREENS.forEach(s => { if (PLAIN_NAMES[s[0]]) s[1] = PLAIN_NAMES[s[0]]; });
 
 NAV_GROUPS.length = 0;

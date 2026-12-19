@@ -8,7 +8,7 @@
 'use strict';
 
 SCREENS.splice(SCREENS.findIndex(s => s[0] === 'reconcile'), 0, ['household', 'Household'], ['hhbills', 'Bills and subscriptions'], ['hhspend', 'Spending']);
-const HH = { month: null, view: 'all', show: 'todo', cat: '' };
+const HH = { month: null, view: 'all', show: 'all', cat: '' };
 
 function hhMonthName(ym) { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); }
 function hhShift(ym, n) { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
@@ -170,23 +170,26 @@ SCREEN_FN.hhspend = async main => {
   const d = await api('GET', 'hhspend' + hhQs('&show=' + HH.show + '&category=' + encodeURIComponent(HH.cat)));
   HH.month = d.month;
   const admin = isAdmin();
-  let h = hhHead('Spending', 'The month\'s household bank lines: tick the suggestions to save them', d);
+  let h = hhHead('Spending', 'Where the month\'s money went. Lines still to sort are answered on the Bank screen', d);
+  const todoN = d.lines.filter(l => !l.category).length;
+  if (todoN) h += '<div class="card ibelse"><div class="missrow"><span><b>' + todoN + '</b> line' + (todoN === 1 ? '' : 's') + ' still to sort' + (HH.show === 'todo' ? '' : ' in this list') + '. Each bank line is answered once, on the Bank screen.</span><button class="primary" id="hhToBank">Sort them on Bank</button></div></div>';
   h += '<div class="row noprint"><label class="inline">Show <select id="hhShow"><option value="todo"' + (HH.show === 'todo' ? ' selected' : '') + '>Still to categorise</option><option value="all"' + (HH.show === 'all' ? ' selected' : '') + '>Every line</option></select></label>' +
     '<label class="inline">Category <select id="hhCat"><option value="">Any</option>' + d.cats.map(c => '<option' + (c === HH.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
-    (admin && d.lines.some(l => l.suggestion) ? '<button id="hhTickAll">Tick every suggestion</button><button class="primary" id="hhSave">Save the ticked lines</button>' : '') + '</div>';
+    '</div>';
   h += '<div class="card">' + (d.lines.length ? '<table class="grid"><thead><tr><th></th><th>Date</th><th>Paid to or from</th><th>Account</th><th class="num">Amount</th><th>Category</th><th></th></tr></thead><tbody>' +
-    d.lines.map(l => '<tr><td>' + (admin && l.suggestion ? '<input type="checkbox" class="hhtick" data-line="' + l.id + '">' : '') + '</td><td class="nowrap">' + ukDate(l.date) + '</td>' +
+    d.lines.map(l => '<tr><td></td><td class="nowrap">' + ukDate(l.date) + '</td>' +
       '<td>' + esc(l.payee || '') + (l.details ? '<div class="muted small">' + esc(l.details) + '</div>' : '') + '</td><td>' + esc(l.account) + (l.share ? ' <span class="muted small">(' + esc(l.share) + ')</span>' : '') + '</td>' +
       '<td class="num">' + rcAmt(l.amount_p) + '</td>' +
       '<td>' + (l.category ? esc(l.category) + (l.bill ? '<div class="muted small">' + esc(l.bill) + '</div>' : '')
         : l.suggestion ? '<span class="muted">Suggested:</span> ' + esc(l.suggestion.cat) + '<div class="muted small">' + esc(l.suggestion.why) + '</div>' : '<span class="muted">Not categorised</span>') + '</td>' +
-      '<td class="hhacts">' + (admin ? (l.category ? '<button class="small" data-hhun="' + l.id + '">Undo</button>' : '<button class="small" data-hhset="' + l.id + '">Choose…</button>') : '') +
+      '<td class="hhacts">' + (admin ? (l.category ? '<button class="small" data-hhset="' + l.id + '" title="Change the category">Change</button> <button class="small" data-hhun="' + l.id + '">Undo</button>' : '') : '') +
       (l.shared_id ? ' ' + recLink('hh_shared', l.shared_id, 'Shared') : admin && l.amount_p < 0 ? ' <button class="small" data-hhshare="' + l.id + '" title="Put it on the shared-costs tab: the other person owes their part">Share it</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
     : '<p class="muted">' + (HH.show === 'todo' ? 'Every household line in ' + esc(hhMonthName(d.month)) + ' has a category.' : 'No household bank lines in ' + esc(hhMonthName(d.month)) + '.') + '</p>') +
     '<p class="muted small">Only lines that are not property payments show here: a line matched or recorded on Reconcile belongs to the properties, never to both.</p></div>';
   main.innerHTML = h;
   hhWireHead(main);
   $('#hhShow').onchange = e => { HH.show = e.target.value; render(); };
+  const tb = $('#hhToBank'); if (tb) tb.onclick = () => { S.screen = 'reconcile'; render(); };
   $('#hhCat').onchange = e => { HH.cat = e.target.value; if (HH.cat) HH.show = 'all'; render(); };
   const ta = $('#hhTickAll'); if (ta) ta.onclick = () => $$('.hhtick', main).forEach(c => { c.checked = true; });
   const sv = $('#hhSave');
