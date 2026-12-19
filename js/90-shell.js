@@ -1,4 +1,4 @@
-/* 0.30.0: the new frame. Five areas instead of seven groups, an Everyday and a Full view for each person, plain
+/* 0.30.0: the new frame. Five areas instead of seven groups, one menu for everyone (0.70.0: the Everyday / Full switch is gone), plain
    names for the screens, help beside technical words, and drawn icons. Nothing here changes a figure: it only
    changes how the screens are reached and labelled. This file is loaded last (90-, after every screen file) and ends with start(). */
 
@@ -23,8 +23,7 @@ const SECTIONS = [
 const SEC_LAST = {};                 // the screen last used in each section, so a section opens where you left it
 function areaOf(screen) { return (AREAS.find(a => a[1].includes(screen)) || AREAS[0])[0]; }
 function sectionOf(screen) { return SECTIONS.find(s => s[0] === areaOf(screen)) || null; }
-/* what the Everyday view shows: day-to-day tasks only. The Full view shows everything. */
-const EVERYDAY = new Set(['home', 'kpis', 'progress', 'inbox', 'phone', 'documents', 'checks', 'properties', 'certs', 'renters', 'repairs', 'contacts', 'household', 'hhbills', 'hhspend', 'hhshared', 'hhpersonal', 'money', 'reconcile', 'import', 'agents', 'travel', 'taxyear', 'owners', 'sa100', 'compare', 'wealth', 'values', 'loans', 'settings', 'users']);
+/* 0.70.0: the Everyday / Full switch was removed (Joshua, 19 Dec 2026): the merged menu is short enough to show whole. */
 
 /* 0.65.0: screens reached from another screen rather than the menu (one way in: Add documents takes every file and
    shows what waits behind these). They show in the menu only while open. */
@@ -122,29 +121,13 @@ const ICONS = {
 };
 Object.keys(ICONS).forEach(k => { NAV_ICON[k] = _ico(ICONS[k]); });
 
-/* the view: Everyday or Full, kept for each person who signs in on this PC */
-const VIEW_KEY = () => 'bmpos.view.' + ((S.state && S.state.user) || '');
-function viewNow() {
-  let v = null;
-  try { v = localStorage.getItem(VIEW_KEY()); } catch (e) { /* no storage: use the default */ }
-  return v === 'everyday' || v === 'full' ? v : (isAdmin() ? 'full' : 'everyday');
-}
-function setView(v) {
-  try { localStorage.setItem(VIEW_KEY(), v); } catch (e) { /* the choice lasts until the program is closed */ }
-  if (v === 'everyday' && !EVERYDAY.has(S.screen || 'home')) S.screen = 'home';
-  render();
-}
-
 navHtml = function () {   // 0.56.0: the menu of the section you are in; the other sections are on the bar across the top
   const label = {}; SCREENS.forEach(s => { if (s[0] !== 'sep') label[s[0]] = s[1]; });
   if (!isAdmin()) delete label.developer;          // 0.36.0: the Developer page is for administrators
-  const every = viewNow() === 'everyday';
   const used = new Set();
-  const groups = NAV_GROUPS.map(g => [g[0], g[1].filter(k => label[k] && used.add(k) && (!every || EVERYDAY.has(k)) && (!BEHIND.has(k) || S.screen === k))]);
-  const rest = Object.keys(label).filter(k => !used.has(k) && !every);
+  const groups = NAV_GROUPS.map(g => [g[0], g[1].filter(k => label[k] && used.add(k) && (!BEHIND.has(k) || S.screen === k))]);
+  const rest = Object.keys(label).filter(k => !used.has(k));
   if (rest.length) groups.push(['More', rest]);
-  const sw = '<div class="viewswitch" role="group" aria-label="View"><button data-v="everyday" class="' + (every ? 'on' : '') + '" title="The day-to-day screens only">Everyday</button>' +
-    '<button data-v="full" class="' + (every ? '' : 'on') + '" title="Every screen, including the planning and expert tools">Full</button></div>';
   const add = isAdmin() && typeof openAdd === 'function' ? '<button class="navadd" title="Add a bill, rent, a tenancy, a value, a mortgage or a property, step by step">+ Add</button>' : '';
   const shown = groups.filter(g => g[1].length);
   const here = (shown.find(g => g[1].includes(S.screen || 'home')) || shown[0] || [''])[0];
@@ -156,7 +139,7 @@ navHtml = function () {   // 0.56.0: the menu of the section you are in; the oth
   const open = fold.some(g => g[0] === NAV_OPEN) ? NAV_OPEN : '';
   const item = k => '<a data-s="' + k + '" class="' + (S.screen === k ? 'on' : '') + '"><span class="ico">' + (NAV_ICON[k] || '•') + '</span><span class="lbl">' + esc(label[k]) +
     '</span><span class="count" id="cnt-' + k + '" hidden></span></a>';
-  return sw + add +
+  return add +
     main.map(g => '<div class="navarea open here navsection"><div class="navgroup navsechead">' + esc(g[0]) + '</div>' +
       (sec ? '<div class="navsecwhat">' + esc(sec[3]) + '</div>' : '') + '<div class="navitems">' + g[1].map(item).join('') + '</div></div>').join('') +
     '<div class="navsep"></div>' +
@@ -173,9 +156,8 @@ function sectionBar() {
   const scr = S.screen || 'home', sec = sectionOf(scr);
   document.body.dataset.section = sec ? sec[1] : (areaOf(scr) === 'Settings' ? 'settings' : 'home');
   if (sec) SEC_LAST[sec[1]] = scr;
-  const every = viewNow() === 'everyday';
   const first = s => {
-    const a = AREAS.find(x => x[0] === s[0])[1].filter(k => SCREEN_FN[k] && (!every || EVERYDAY.has(k)));
+    const a = AREAS.find(x => x[0] === s[0])[1].filter(k => SCREEN_FN[k]);
     return SEC_LAST[s[1]] && a.includes(SEC_LAST[s[1]]) ? SEC_LAST[s[1]] : a.includes(s[2]) ? s[2] : a[0];
   };
   const bar = document.createElement('nav');
@@ -199,8 +181,6 @@ document.addEventListener('click', e => {
     return;
   }
   if (e.target.closest && e.target.closest('.nav a[data-s]')) NAV_OPEN = null;   // going to a screen: its section stays open
-  const b = e.target.closest && e.target.closest('.viewswitch button');
-  if (b) setView(b.dataset.v);
   if (e.target.closest && e.target.closest('.navadd')) openAdd();
 });
 

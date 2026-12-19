@@ -94,7 +94,6 @@ const TOURS = {
     ['.homeprog', 'How complete your records are, and the next three things to do. "See my progress" has the full list.'],
     ['.glancehome', 'Your key figures. Click one to see the screen behind it. Choose which ones show here on Key figures (the star).'],
     ['.homeadd', 'Add a bill, rent, a tenancy, a value or a mortgage step by step from here.'],
-    ['.viewswitch', 'Everyday shows the day-to-day screens only; Full shows the planning and expert tools as well.'],
   ],
   kpis: [
     ['.kgroup', 'Each figure says what it is and where it comes from. Open "How it is worked out" to see what makes it up.'],
