@@ -192,6 +192,7 @@ SCREEN_FN.money = async main => {
       { key: 'property_id', label: 'Property', width: 140, edit: true, opts: props, render: r => esc(propName(r.property_id)) },
       { key: 'cat', label: 'Category', width: 270, edit: true, opts: cats, render: r => { const c = catOf(r.cat); return esc(c.label) + (c.kind === 'cap' ? ' ' + pill('not an expense') : c.kind === 'fin' ? ' ' + pill('tax reduction, box 44') : c.kind === 'move' ? ' ' + pill('transfer: not income or a cost') : ''); } },
       { key: 'amount', label: 'Amount', width: 110, edit: true, num: true, raw: r => poundsRaw(r.amount_p), render: r => (catOf(r.cat).kind === 'in' ? '<span class="in">' : '') + pounds(r.amount_p) + (catOf(r.cat).kind === 'in' ? '</span>' : '') },
+      { key: 'basis', label: 'Amount is', width: 100, edit: true, opts: AMT_BASES, raw: r => r.basis || 'known', render: r => r.basis ? pill(r.basis, 'warn') : 'Known' },   // 0.72.1
       { key: 'tenancy_id', label: 'Tenancy', width: 140, edit: true, opts: tenOpts, render: r => r.tenancy_id ? esc((P.data.tenancies.find(t => t.id === r.tenancy_id) || {}).tenants || '') : '' },
       { key: 'description', label: 'Description', width: 220, edit: true }, { key: 'payee', label: 'Paid to / from', width: 140, edit: true },
       { key: 'x', label: '', width: 90, render: r => isAdmin() ? '<button data-arch="' + r.id + '">Archive</button>' : '' }],
@@ -204,6 +205,7 @@ SCREEN_FN.money = async main => {
     const v = await ask('Record money in or out', 'Enter the whole amount; each owner\'s share is worked out from the shares. Mortgage interest goes in its own category (it gives a tax reduction instead of being an expense); capital repayments are not expenses.', [
       { name: 'date', label: 'Date (dd/mm/yyyy)', value: ukDate(today), required: true }, { name: 'property_id', label: 'Property', type: 'select', opts: props, value: pid },
       { name: 'cat', label: 'Category', type: 'select', opts: cats }, { name: 'amount_p', label: 'Amount (£)', required: true },
+      { name: 'basis', label: 'Amount is', type: 'select', opts: AMT_BASES },
       { name: 'description', label: 'Description' }, { name: 'payee', label: 'Paid to / from' }], 'Record');
     if (!v) return;
     if (v.cat === 'rent') {
