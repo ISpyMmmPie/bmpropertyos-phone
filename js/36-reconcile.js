@@ -47,6 +47,51 @@ function rcLine(ln, admin) {
     '<div class="rcmatch">' + right + '</div></div>';
 }
 
+/* 0.77.0: the statements brought into this account. One brought in by mistake is taken off as a whole, and can be put back. */
+const rcN = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
+async function rcImports(after, account) {
+  let list;
+  try { list = (await api('GET', 'bankimports?account=' + account.id)).imports; } catch (x) { toast(x.message, true); return; }
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = 'rcImportCard';
+  const when = t => t ? ukDate(t.slice(0, 10)) + ' at ' + t.slice(11, 16) : 'date not known';
+  card.innerHTML = '<h2>Statements brought into ' + esc(account.name) + '</h2>' +
+    (list.length ? '<p class="muted small">Brought one into the wrong account? Remove it here, then bring the file into the right one.</p>' : '<p class="muted">None yet.</p>') +
+    list.map(i => '<div class="rcsug" data-imp="' + i.id + '"><div class="grow"><b>' + esc(i.name || '(no file name)') + '</b>' + (i.removed ? ' ' + pill('Removed', '') : '') +
+      '<div class="muted small">Brought in ' + when(i.added_at) + ' · ' + rcN(i.lines, 'line') + ', ' + ukDate(i.first) + ' to ' + ukDate(i.last) +
+      ' · in ' + pounds(i.in_p) + ', out ' + pounds(i.out_p) + (i.removed ? '' : ' · ' + i.to_do + ' to do, ' + (i.lines - i.to_do) + ' dealt with') + '</div></div>' +
+      (i.removed ? '<button data-iback="' + i.id + '">Put back</button>' : '<button data-iremove="' + i.id + '">Remove…</button>') + '</div>').join('');
+  after.insertAdjacentElement('afterend', card);
+  $$('[data-iremove]', card).forEach(b => { b.onclick = async () => {
+    const i = list.find(x => x.id === +b.dataset.iremove), notes = [], recorded = i.payments + i.shared;
+    if (i.matched) notes.push(rcN(i.matched, 'line is', 'lines are') + ' matched to payments you already had. Those payments stay in Money in and out, no longer matched.');
+    if (i.answered) notes.push(rcN(i.answered, 'line was', 'lines were') + ' answered for the house or set aside. Those answers go with the lines.');
+    if (i.payments_kept) notes.push(rcN(i.payments_kept, 'payment') + ' recorded from it ' + (i.payments_kept === 1 ? 'has' : 'have') + ' a document, repair job or agent statement, so ' + (i.payments_kept === 1 ? 'it stays' : 'they stay') + ' in Money in and out.');
+    if (i.home) notes.push(rcN(i.home, 'line was', 'lines were') + ' recorded as use of home. Check Mileage and home use afterwards: that is not changed here.');
+    const what = [i.payments ? rcN(i.payments, 'payment') : '', i.shared ? rcN(i.shared, 'shared cost') : ''].filter(Boolean).join(' and ');
+    const r = await ask('Remove this statement', '<b>' + esc(i.name) + '</b>: ' + rcN(i.lines, 'line') + ', ' + ukDate(i.first) + ' to ' + ukDate(i.last) + ', taken off ' + esc(account.name) +
+      '. You can put it back from the same list.' + (notes.length ? '<br><br>' + notes.map(esc).join('<br>') : ''),
+      (recorded ? [{ name: 'too', label: 'You recorded ' + what + ' from it', type: 'select', value: '', opts: [['', 'Keep what I recorded'], ['yes', 'Remove that too']],
+        help: 'Keep if the same statement is going into another account: you can match it there. Remove if this statement should not be here at all. Removing payments changes your totals and tax figures.' }] : [])
+        .concat([{ name: 'reason', label: 'Reason (kept in the History of changes)', value: 'wrong account' }]), 'Remove');
+    if (!r) return;
+    try {
+      const x = await api('POST', 'bank', { action: 'remove_import', account: account.id, import: i.id, lines: i.lines, recorded_too: r.too === 'yes', reason: r.reason });
+      toast(rcN(x.removed, 'line') + ' removed' + (x.payments ? ', with ' + rcN(x.payments, 'payment') : '') + (x.shared ? ', with ' + rcN(x.shared, 'shared cost') : '') + '. Put back is in the same list.');
+      render();
+    } catch (e) { toast(e.message, true); }
+  }; });
+  $$('[data-iback]', card).forEach(b => { b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const x = await api('POST', 'bank', { action: 'restore_import', account: account.id, import: +b.dataset.iback });
+      toast(rcN(x.back, 'line') + ' put back' + (x.skipped ? ', ' + x.skipped + ' left out (brought in again since)' : '') + (x.freed ? ', ' + x.freed + ' back to To do (payment matched elsewhere or gone)' : '') + '.');
+      render();
+    } catch (e) { b.disabled = false; toast(e.message, true); }
+  }; });
+}
+
 SCREEN_FN.reconcile = async main => {
   closeMoneyDrawer();
   await loadP();
@@ -65,7 +110,7 @@ SCREEN_FN.reconcile = async main => {
     '<div class="row">' + yearPicker(render) + '<label class="row inline"><input type="checkbox" id="rcAll"' + (RC.allYears ? ' checked' : '') + ' style="width:auto"> Every year</label></div></div>' +
     '<div class="row mfilters">' + d.accounts.map(a => '<button class="chip' + (v && a.id === v.account.id ? ' on' : '') + '" data-racc="' + a.id + '">' + esc(a.name) +
       (a.last4 ? ' ··' + esc(a.last4) : '') + (a.to_do ? ' <span class="muted">' + a.to_do + ' to do</span>' : '') + '</button>').join('') +
-      '<span class="grow"></span>' + (admin ? '<button id="rcAddAcc">+ Add a bank account</button>' + (v ? ' <label class="button primary">Bring in a statement (CSV or PDF)…<input type="file" id="rcFile" accept=".csv,.txt,.xlsx,.pdf" hidden></label>' : '') : '') + '</div>' +
+      '<span class="grow"></span>' + (admin ? '<button id="rcAddAcc">+ Add a bank account</button>' + (v ? ' <button id="rcImports">' + (RC.imports ? 'Hide statements brought in' : 'Statements brought in…') + '</button> <label class="button primary">Bring in a statement (CSV or PDF)…<input type="file" id="rcFile" accept=".csv,.txt,.xlsx,.pdf" hidden></label>' : '') : '') + '</div>' +
     (!v ? '<div class="card"><p>Add your first bank account (for example your Monzo business account), then bring in its statement as a CSV file exported from the bank\'s app or website.</p></div>' :
       '<div class="tiles">' +
         '<div class="tile go' + (RC.show === 'to_do' ? ' sel' : '') + '" data-rshow="to_do"><div class="muted">To do</div><div class="big">' + todo + '</div><div class="note">lines not dealt with</div></div>' +
@@ -84,6 +129,9 @@ SCREEN_FN.reconcile = async main => {
         (!RC.allYears && ((d.accounts.find(a => a.id === v.account.id) || {}).to_do || 0) > todo ?       /* 0.63.0: the work is in another year: say so */
           '<p>' + (((d.accounts.find(a => a.id === v.account.id) || {}).to_do || 0) - todo) + ' line(s) to do are in another tax year. <button class="primary" id="rcShowAll">Show every year</button></p>' :
         '<p class="muted">' + (v.lines.length ? (RC.show === 'to_do' ? 'Everything here is reconciled.' : 'Nothing to show.') : 'No statement lines yet' + (RC.allYears ? '' : ' in ' + esc(P.year)) + '. Bring in a statement.') + '</p>')) + '</div>');
+  const ib = $('#rcImports');
+  if (ib) ib.onclick = () => { RC.imports = !RC.imports; render(); };
+  if (RC.imports && v && admin) await rcImports($('.mfilters', main), v.account);
   $('#rcAll').onchange = e => { RC.allYears = e.target.checked; render(); };
   const sa = $('#rcShowAll'); if (sa) sa.onclick = () => { RC.allYears = true; render(); };
   $$('[data-racc]', main).forEach(b => { b.onclick = () => { RC.account = +b.dataset.racc; render(); }; });
