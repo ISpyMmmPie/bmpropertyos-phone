@@ -93,6 +93,43 @@ function cmpWire(main, d) {
   if (pr) pr.onclick = () => window.print();
 }
 
+/* 0.76.0: a return with no words in it (a scan, or "Print to PDF"). Each page is drawn here at 300 dots to the inch, in
+   grey, and sent to the engine three at a time, where Tesseract reads it (bmpos/returnpics.py). Nothing is saved. */
+async function cmpReadDrawn(file, d, say) {
+  const lib = await pdfLib();
+  let doc;
+  try { doc = await lib.getDocument({ data: b64bytes(file.b64), isEvalSupported: false, useSystemFonts: true }).promise; } catch (x) {
+    throw new Error(x && x.name === 'PasswordException' ? 'This PDF needs a password to open. Save a copy without one, or type the figures in.' : 'This PDF could not be opened. Type the figures in instead.');
+  }
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  let job = null, r = null;
+  try {
+    for (let n = 1; n <= doc.numPages; n += 3) {
+      const last = Math.min(doc.numPages, n + 2), sizes = [], files = [];
+      for (let k = n; k <= last; k++) {
+        say('This PDF has no words in it, so its pages are being read as pictures. Page ' + k + ' of ' + doc.numPages + '…');
+        const page = await doc.getPage(k), base = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: Math.min(300 / 72, 4900 / base.width, 7400 / base.height) });
+        c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: vp, intent: 'print' }).promise;
+        const px = g.getImageData(0, 0, c.width, c.height).data, grey = new Uint8Array(c.width * c.height);
+        for (let i = 0, j = 0; i < grey.length; i++, j += 4) grey[i] = (px[j] * 299 + px[j + 1] * 587 + px[j + 2] * 114) / 1000;
+        const blob = await new Response(new Blob([grey]).stream().pipeThrough(new CompressionStream('deflate'))).blob();
+        sizes.push([c.width, c.height]);
+        files.push({ field: 'page' + (k - n), filename: 'page', b64: await fileToB64(blob) });
+        page.cleanup();
+      }
+      r = await api('POST', 'returnpdf', { action: 'pages', job, first: n, total: doc.numPages, sizes, person_id: d.person_id, tax_year: d.year }, files);
+      job = r.job;
+    }
+    return r;
+  } catch (x) {
+    api('POST', 'returnpdf', { action: 'stop' }).catch(() => { /* it is dropped after ten minutes anyway */ });
+    throw x;
+  } finally { c.width = c.height = 0; doc.destroy(); }
+}
+
 /* 0.74.0: read the figures from the tax return PDF (bmpos/returnread.py). The file is read in memory on this PC and
    not kept; only the tax figures listed below come back, and only the ticked ones are saved. */
 function cmpReadCard(d) {
@@ -113,6 +150,7 @@ function cmpReadCard(d) {
   else if (!r.known_year) h += warn('This return is for ' + r.tax_year + ', a year the program does not hold, so it cannot be saved.');
   else if (r.tax_year !== d.year) h += warn('This return is for ' + r.tax_year + ', not ' + d.year + '. The figures will be saved to ' + r.tax_year + '.');
   if (r.name_found === false) h += warn(r.person + '\'s name was not found in the PDF. Check it is their return and not someone else\'s.');
+  if (r.scan) h += '<div class="gnote">There are no words in this PDF, so its pages were read as pictures. Each figure was read twice: those where both readings agreed are ticked, and any other is left for you to check. Please compare them with the return before you save.</div>';
   r.warnings.forEach(w => { h += warn(w); });
   const box = l => esc((l.form === 'Calculation' ? 'Tax calculation' : l.form) + (l.box ? ' box ' + l.box.split(' ').pop() : ''));
   const row = (l, ticked) => '<tr><td><input type="checkbox" class="cmpTick" data-k="' + esc(l.key) + '" data-v="' + cmpIn(l.amount_p == null ? 0 : l.amount_p) + '"' + (ticked ? ' checked' : '') + ' aria-label="Save ' + esc(l.label) + '"></td>' +
@@ -128,10 +166,20 @@ function cmpReadCard(d) {
 function cmpReadWire(d) {
   const f = $('#cmpFile'), go = $('#cmpGo'), drop = $('#cmpDrop'), sv = $('#cmpReadSave');
   const readIt = async file => {
-    toast('Reading the PDF…');
-    try { CMP.read = await api('POST', 'returnpdf', { action: 'read', person_id: d.person_id, tax_year: d.year }, [{ field: 'file0', filename: 'return.pdf', b64: file.b64 }]); }
-    catch (x) { toast(x.message, true); }
-    CMP.file = null; render();
+    if (CMP.busy) return;
+    const card = $('#cmpPdf');
+    CMP.busy = true;
+    card.querySelectorAll('button,input').forEach(b => { b.disabled = true; });
+    const say = document.createElement('p');
+    say.id = 'cmpBusy'; say.setAttribute('role', 'status'); say.textContent = 'Reading the PDF…';
+    card.appendChild(say);
+    try {
+      let r = await api('POST', 'returnpdf', { action: 'read', person_id: d.person_id, tax_year: d.year }, [{ field: 'file0', filename: 'return.pdf', b64: file.b64 }]);
+      if (r.draw) r = await cmpReadDrawn(file, d, t => { say.textContent = t; });
+      CMP.read = r;
+    } catch (x) { toast(x.message, true); }
+    CMP.busy = false; CMP.file = null;
+    if (S.screen === 'compare') render();
   };
   if (f) f.onchange = async () => {
     if (!f.files.length) return;
