@@ -11,6 +11,19 @@ const CMP_PILL = { 'Same': 'ok', 'Rounding only': 'ok', 'Differs': 'bad', 'Progr
 const CMP_FORMS = [['SA105', 'SA105 UK property'], ['SA102', 'SA102 Employment (all jobs together)'], ['SA100', 'SA100 Interest and dividends'], ['Calculation', 'The tax calculation']];
 
 const cmpMoney = p => (p < 0 ? '-' : '') + pounds(Math.abs(p));
+/* 0.75.0: each record named in a reason opens its panel (js/42-links.js); plain words on the phone, which has no panel */
+function cmpText(x) {
+  let h = esc(x.text), from = 0;
+  if (typeof PHONE !== 'undefined') return h;
+  (x.items || []).forEach(i => {
+    const w = esc(i.words), c = i.ref.indexOf(':'), at = h.indexOf(w, from);
+    if (at < 0) return;
+    const link = recLink(i.ref.slice(0, c), i.ref.slice(c + 1), i.words);
+    h = h.slice(0, at) + link + h.slice(at + w.length);
+    from = at + link.length;
+  });
+  return h;
+}
 const cmpIn = p => p == null ? '' : (p / 100).toFixed(2);
 
 SCREEN_FN.compare = async main => {
@@ -46,14 +59,14 @@ SCREEN_FN.compare = async main => {
         '<td class="num">' + (isAdmin() ? '<input class="cmpIn" data-k="' + esc(l.key) + '" data-was="' + cmpIn(l.accountant_p) + '" value="' + cmpIn(l.accountant_p) + '" inputmode="decimal" style="width:110px;text-align:right">' : esc(pounds(l.accountant_p))) + '</td>' +
         '<td class="num">' + (l.difference_p ? esc((l.difference_p > 0 ? '+' : '') + cmpMoney(l.difference_p)) : '') + '</td>' +
         '<td>' + (l.status === 'Not entered' ? '' : pill(l.status, CMP_PILL[l.status])) + '</td>' +
-        '<td class="small">' + l.reasons.map(x => esc(x.text) + ' <span class="muted">(' + esc(x.sure) + ')</span>').join('<br>') +
+        '<td class="small">' + l.reasons.map(x => cmpText(x) + ' <span class="muted">(' + esc(x.sure) + ')</span>').join('<br>') +
         (l.source ? '<div class="muted">From: ' + esc(l.source) + '</div>' : '') + '</td></tr>').join('') +
       '</tbody></table></div>';
   });
   if (isAdmin()) h += '<div class="card noprint"><div class="row"><button id="cmpSave">Save the accountants\' figures</button>' +
     '<span class="small muted">Each change is kept in the History of changes and can be put back.</span></div></div>';
   h += '<div class="card"><p class="small muted">' + esc(r.note) + ' A difference is not a mistake by either side: the reasons are found by fixed rules ' +
-    'from your own records and say how sure they are (Fits exactly, Likely, Possible). Box numbers as on the 2025-26 forms.</p></div>';
+    'from your own records and say how sure they are (Fits exactly, Likely, Possible). "Not a match" only names the nearest records to look at. Click a named record to open it. Box numbers as on the 2025-26 forms.</p></div>';
   main.innerHTML = h;
   cmpWire(main, d);
   if (canRead) cmpReadWire(d);
