@@ -56,6 +56,9 @@ async function ibAddDocs(fileList) {
   try {
     const r = await api('POST', 'docinbox', { action: 'add' }, files);
     toast(r.added + ' added to the inbox.' + (r.refused.length ? ' Not added: ' + r.refused.join(' ') : ''), !!r.refused.length);
+    /* 0.74.0: a tax return is never kept here; the same file goes straight to Compare with the accountants */
+    const ret = files.find(f => (r.tax_returns || []).includes(f.field));
+    if (ret) { CMP.file = ret; CMP.read = null; S.screen = 'compare'; return render(); }
   } catch (x) { toast(x.message, true); }
   S.screen = 'inbox'; render();
 }
