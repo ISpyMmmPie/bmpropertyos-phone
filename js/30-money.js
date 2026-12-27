@@ -27,6 +27,9 @@ function moneyChart(months, sel) {
     '<line x1="0" y1="' + H + '" x2="' + (months.length * W) + '" y2="' + H + '" stroke="var(--line)"/>' + bars + '</svg>';
 }
 
+/* 0.72.1: whether a payment's amount is known (the default), an estimate or an assumption (records.py entry.basis) */
+const AMT_BASES = [['known', 'Known'], ['estimated', 'Estimated'], ['assumed', 'Assumed']];
+
 function moneyDrawer(r, after) {
   closeMoneyDrawer();
   const cats = P.data.categories.map(c => [c.code, c.label]);
@@ -45,6 +48,7 @@ function moneyDrawer(r, after) {
     '<label>Property' + sel('property_id', props, r.property_id) + '</label>' +
     '<label>Category' + sel('cat', cats, r.cat) + '</label>' +
     '<label>Amount (£)' + inp('amount_p', poundsRaw(r.amount_p)) + '</label>' +
+    '<label>Amount is' + sel('basis', AMT_BASES, r.basis || 'known') + '</label>' +
     '<label>Paid to or from' + inp('payee', r.payee) + '</label>' +
     '<label>Description' + inp('description', r.description) + '</label>' +
     '<label>Tenancy' + sel('tenancy_id', tens, r.tenancy_id) + '</label>' +
@@ -52,7 +56,7 @@ function moneyDrawer(r, after) {
     (r.bank ? '<p class="small"><span class="pill ok">✓ in bank</span> matched to a line of ' + esc(r.bank.account) + ' on ' + ukDate(r.bank.date) + '.</p>' : '') +
     (r.job_id ? '<p class="small">On a repair job. <a id="mdJob">Open Repairs</a></p>' : (r.cat === 'repairs' || r.cat === 'replace') ? '<p class="small muted">Shows in Repairs, under bills not on a job. <a id="mdJob">Open Repairs</a></p>' : '') +
     (r.source ? '<p class="muted small">Brought in from: ' + esc(r.source) + '</p>' : '') +
-    (r.basis ? '<p class="small"><span class="pill warn">' + esc(r.basis) + '</span> amount</p>' : '') +
+    (r.basis ? '<p class="small"><span class="pill warn">' + esc(r.basis) + '</span> amount' + (admin ? '. Once you have the real figure, correct the amount and set "Amount is" to Known.' : '') + '</p>' : '') +
     '<div class="row">' + (admin ? '<button class="primary" id="mdSave">Save changes</button>' : '') +
     '<button id="mdDocs">Documents</button>' + (admin ? '<button id="mdArch">Archive</button>' : '') + '</div>' +
     '<p class="muted small">Changes are kept in the History of changes and can be put back.</p>';
@@ -64,8 +68,8 @@ function moneyDrawer(r, after) {
   const sv = $('#mdSave');
   if (sv) sv.onclick = async () => {
     const vals = {};
-    ['date', 'property_id', 'cat', 'amount_p', 'payee', 'description', 'tenancy_id'].forEach(k => {
-      const now = $('[name="' + k + '"]', d).value, was = k === 'amount_p' ? poundsRaw(r.amount_p) : (r[k] == null ? '' : String(r[k]));
+    ['date', 'property_id', 'cat', 'amount_p', 'basis', 'payee', 'description', 'tenancy_id'].forEach(k => {
+      const now = $('[name="' + k + '"]', d).value, was = k === 'amount_p' ? poundsRaw(r.amount_p) : k === 'basis' ? (r.basis || 'known') : (r[k] == null ? '' : String(r[k]));
       if (now !== was) vals[k] = now;
     });
     if (!Object.keys(vals).length) { toast('Nothing changed.'); return; }
@@ -85,6 +89,7 @@ async function moneyAdd(pid) {
   const v = await ask('Record money in or out', 'Enter the whole amount; each owner\'s share is worked out from the shares. Mortgage interest has its own category (it gives a tax reduction instead of being a cost); capital repayments are not costs.', [
     { name: 'date', label: 'Date', type: 'date', value: today, required: true }, { name: 'property_id', label: 'Property', type: 'select', opts: props, value: pid },
     { name: 'cat', label: 'Category', type: 'select', opts: cats }, { name: 'amount_p', label: 'Amount (£)', required: true },
+    { name: 'basis', label: 'Amount is', type: 'select', opts: AMT_BASES },
     { name: 'payee', label: 'Paid to or from' }, { name: 'description', label: 'Description' }], 'Record');
   if (!v) return;
   if (v.cat === 'rent') {
