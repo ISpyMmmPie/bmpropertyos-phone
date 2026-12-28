@@ -35,7 +35,7 @@ SCREEN_FN.retire = async main => {
         '</select></td><td>' + rtIn(k + 'pension_m', x.pension_m, 7) + '</td><td>' + rtIn(k + 'income', x.income, 8) + '</td></tr>'; }).join('') +
     '</tbody></table><p class="muted small">Year born is used only on this page and is not saved. The State Pension starts at the full new rate today; check your own forecast and State Pension age on GOV.UK.</p></div>';
   h += '<div class="card"><h3>Assumptions</h3><div class="row" style="flex-wrap:wrap;gap:12px">' +
-    '<label>Saved each month £ ' + rtIn('save_m', p.save_m) + '</label>' +
+    '<label>Saved each month £ ' + rtIn('save_m', p.save_m) + (d.save_why ? '<span class="muted small"> ' + esc(d.save_why) + '</span>' : '') + '</label>' +
     '<label>Rent left after costs is <select data-k="keep_rent"><option value="yes"' + (p.keep_rent !== 'no' ? ' selected' : '') + '>saved</option><option value="no"' + (p.keep_rent === 'no' ? ' selected' : '') + '>spent</option></select></label>' +
     '<label>Inflation % ' + rtIn('inflation', p.inflation, 4) + '</label><label>Drawing rate in retirement % ' + rtIn('withdraw', p.withdraw, 4) + '</label>' +
     '<label>Income wanted in retirement £ a year (today\'s money) ' + rtIn('target', p.target, 8) + '</label></div>' +

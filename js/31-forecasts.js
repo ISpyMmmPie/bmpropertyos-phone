@@ -125,7 +125,7 @@ SCREEN_FN.retire = async main => {
           '<label>Paid into pensions £ a month' + rtIn(k + 'pension_m', x.pension_m, 7) + '</label><label>Pay and other income £ a year' + rtIn(k + 'income', x.income, 8) + '</label></div>'; }).join('') +
       '<div class="row"><button class="primary" data-rnext="assume">Next: assumptions</button></div></div>' +
     '<div class="card" data-rpane="assume"' + (step === 'assume' ? '' : ' hidden') + '><div class="formgrid">' +
-      '<label>Saved each month £' + rtIn('save_m', p.save_m) + '</label>' +
+      '<label>Saved each month £' + rtIn('save_m', p.save_m) + (d.save_why ? '<span class="muted small">' + esc(d.save_why) + '</span>' : '') + '</label>' +
       '<label>Rent left after costs is<select data-k="keep_rent"><option value="yes"' + (p.keep_rent !== 'no' ? ' selected' : '') + '>saved</option><option value="no"' + (p.keep_rent === 'no' ? ' selected' : '') + '>spent</option></select></label>' +
       '<label>Income wanted in retirement, £ a year in today\'s money' + rtIn('target', p.target, 8) + '</label>' +
       '<label>Inflation %' + rtIn('inflation', p.inflation, 4) + '</label><label>Drawing rate in retirement %' + rtIn('withdraw', p.withdraw, 4) + '</label></div>' +

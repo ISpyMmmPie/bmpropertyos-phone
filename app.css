@@ -561,3 +561,64 @@ a.reclink:hover{text-decoration:underline}
 .startbtn b{font-size:15px}
 .startbtn span{font-size:12.5px;opacity:.8;line-height:1.35}
 .startbtn em{font-style:normal;font-size:11.5px;font-weight:600;background:var(--warn-bg,#fff3cd);color:var(--warn,#8a5a00);border-radius:10px;padding:1px 8px}
+
+/* 0.82.0: Personal money, phone first (js/47-spending.js) */
+.ps { --ps: #0d3f3a; --psbar: #1f7d70; --psamber: #f4b73f; max-width: 1080px; }
+html.dark .ps { --psbar: #3fa595; }
+.pstop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pstop h1 { flex: 1; margin: 0; min-width: 160px; }
+.pstabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+.pstabs button { border: 0; background: transparent; border-radius: 9px; min-height: 44px; padding: 0 2px; font-weight: 600; white-space: nowrap; }
+.pstabs button.on { background: var(--ps); color: #fff; }
+.pshero { background: var(--ps); color: #fff; border-radius: 16px; padding: 20px; margin-bottom: 14px; }
+.pshero h2 { font-size: 17px; margin: 0; }
+.pshero p { margin: 6px 0 0; }
+.pshero .small { font-size: 13px; }
+.pshero .psmid { font-size: 17px; font-weight: 600; }
+.psbig { font-size: 60px; line-height: 1.1; font-weight: 800; letter-spacing: -1px; }
+.pstrack { height: 12px; border-radius: 6px; background: rgba(255,255,255,.2); margin: 12px 0 6px; overflow: hidden; }
+.pstrack span { display: block; height: 100%; background: var(--psamber); }
+.pscards { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; align-items: start; margin-bottom: 14px; }
+.ps .pstop .viewswitch, .ps .pscard .viewswitch { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin: 0; display: inline-flex; flex-wrap: wrap; }
+.ps .pstop .viewswitch button, .ps .pscard .viewswitch button { background: transparent; border: 0; color: var(--ink); padding: 6px 12px; min-height: 36px; border-radius: 8px; box-shadow: none; }
+.ps .pstop .viewswitch button.on, .ps .pscard .viewswitch button.on { background: var(--ps); color: #fff; }
+.ps .pscard { border-radius: 16px; margin: 0 0 14px; font-size: 15px; min-width: 0; }
+.pscards .pscard { margin: 0; }
+.ps .pscard h3 { font-size: 17px; }
+.pscard .small { font-size: 13px; }
+.psrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 0; }
+.psrow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.psrow button { flex: none; }
+.psl { border-top: 1px solid var(--line); }
+.psl > span:first-child { flex: 1; }
+.pschip { flex: none; min-width: 78px; max-width: 110px; min-height: 40px; border-radius: 9px; font-weight: 600; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--psbar); background: transparent; color: var(--ink); }
+span.pschip { display: inline-flex; align-items: center; justify-content: center; }
+.pschip.mine { background: var(--ps); color: #fff; }
+.pschip.half, .pschip.part { background: #cfe6df; color: #0d3f3a; }
+.pswho { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; text-align: center; font-size: 13px; }
+.pswho div { background: var(--bg); border-radius: 12px; padding: 10px 4px; }
+.pswho b { display: block; font-size: 19px; }
+.pscat { margin: 8px 0; }
+.psbar, .psrange { position: relative; height: 12px; background: var(--bg); border-radius: 4px; }
+.psbar span { display: block; height: 100%; background: var(--psbar); border-radius: 4px; }
+.psbar i, .psrange i { position: absolute; top: -3px; width: 3px; height: 18px; background: var(--ink); }
+.psrange span { position: absolute; top: 0; height: 100%; background: #8cc6b9; border-radius: 6px; }
+.psmonths { display: flex; gap: 4px; align-items: flex-end; margin: 12px 0; min-height: 140px; }
+.psmonths div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.psmonths i { display: block; background: var(--psbar); border-radius: 3px 3px 0 0; }
+.psmonths i.off { background: var(--psamber); }
+.psmonths .pale i { opacity: .35; }
+.psmonths span { font-size: 11px; text-align: center; color: var(--muted); }
+.psline { white-space: nowrap; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.psline input:not([type=checkbox]) { font-size: 20px; font-weight: 700; padding: 8px 12px; }
+.psline input[type=checkbox], .ps input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+.psslide input { width: 100%; height: 36px; padding: 0; border: 0; background: transparent; accent-color: var(--psbar); }
+.psnote, .pssame { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--warnbg); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+.ps .pscard button:not(.pschip):not(.viewswitch button) { min-height: 40px; }
+@media (max-width: 700px) {
+  .pstabs button { font-size: 13px; }
+  .pscards { grid-template-columns: minmax(0, 1fr); }
+  .psbig { font-size: 52px; }
+}
+body.phone .pstabs { top: 60px; }
+@media print { .pstabs { display: none; } .pshero { color: #000; background: none; border: 1px solid #999; } }
