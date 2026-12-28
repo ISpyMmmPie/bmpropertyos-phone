@@ -453,6 +453,13 @@ html.bigtext .nav, html.bigtext .drawer { height: calc(100vh / 1.125); }
 .ballist { max-height: 30vh; overflow: auto; margin-bottom: 10px; } .ballist input { width: 18px; height: 18px; } .balsaved { margin-top: 4px; }
 .baltyped { padding: 4px 0; } .balnew { flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; } .balnew #balWords, #balFind { flex: 1 1 240px; width: auto; } .balnew select { width: auto; }
 
+/* 0.81.0: the return beside Match off */
+#modal .card.tlwide:has(.balcols) { width: 94vw; max-width: 980px; } #modal .card.balwide:has(.balcols) { width: 97vw; max-width: 1800px; }
+.balwide .balcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.balwide #balPdf { position: sticky; top: 0; } #balPdf .balnav { gap: 6px; align-items: center; flex-wrap: wrap; } #balPdf .balnav button { padding: 4px 10px; }
+#balSheet { height: 70vh; overflow: auto; background: var(--bg); padding: 8px; border-radius: 6px; } #balSheet canvas { display: block; margin: 0 auto; }
+@media (max-width: 1100px) { .balwide .balcols { grid-template-columns: 1fr; } .balwide #balPdf { position: static; } }
+
 /* 0.48.0: the menu in sections that open and close */
 .navtoggle { display: flex; width: 100%; align-items: center; justify-content: space-between; background: none; border: 0; border-radius: 0; cursor: pointer; text-align: left; font: inherit; font-size: 11px; box-shadow: none; }
 .navtoggle:hover { color: #fff; background: none; }

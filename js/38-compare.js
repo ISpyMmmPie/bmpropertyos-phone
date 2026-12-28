@@ -6,7 +6,7 @@
 
 SCREENS.splice(SCREENS.findIndex(s => s[0] === 'sa100') + 1, 0, ['compare', 'Compare with the accountants']);
 NAV_ICON.compare = '⇄';
-const CMP = { year: null, person: null, file: null, read: null };
+const CMP = { year: null, person: null, file: null, read: null, pdf: null };
 const CMP_PILL = { 'Same': 'ok', 'Rounding only': 'ok', 'Differs': 'bad', 'Program has no figure': 'warn', 'Accountants only': 'warn', 'Not entered': '' };
 const CMP_FORMS = [['SA105', 'SA105 UK property'], ['SA102', 'SA102 Employment (all jobs together)'], ['SA100', 'SA100 Interest and dividends'], ['Calculation', 'The tax calculation']];
 
@@ -138,7 +138,7 @@ function cmpReadCard(d) {
   const who = d.people.find(p => p.id === d.person_id).name;
   let h = '<div class="card noprint" id="cmpPdf"><h3>Read a tax return PDF</h3>' +
     '<p class="small">Only the tax figures in the lines below are picked up. Your National Insurance number, UTR, address, date of birth and bank details are not picked up or saved. ' +
-    'The PDF is read on this PC and is not kept. You see the figures before anything is saved.</p><div id="cmpKept"></div>';
+    'The PDF is read on this PC and is not saved. It can be shown beside Match off until you close the program, sign out or read another. You see the figures before anything is saved.</p><div id="cmpKept"></div>';
   if (CMP.file && !CMP.read) {
     return h + '<p>The PDF you added is ready to read. Whose return is it?</p><div class="row"><button class="primary" id="cmpGo">Read it as ' + esc(who) + '\'s return</button>' +
       '<button id="cmpDrop">Cancel</button></div>' + (d.people.length > 1 ? '<p class="small muted">To read it for someone else, change Owner at the top first.</p>' : '') + '</div>';
@@ -178,7 +178,7 @@ function cmpReadWire(d) {
     try {
       let r = await api('POST', 'returnpdf', { action: 'read', person_id: d.person_id, tax_year: d.year }, [{ field: 'file0', filename: 'return.pdf', b64: file.b64 }]);
       if (r.draw) r = await cmpReadDrawn(file, d, t => { say.textContent = t; });
-      CMP.read = r;
+      CMP.read = r; balKeep(file.b64, r, d);
     } catch (x) { toast(x.message, true); }
     CMP.busy = false; CMP.file = null;
     if (S.screen === 'compare') render();
@@ -189,7 +189,7 @@ function cmpReadWire(d) {
     readIt({ b64: await fileToB64(f.files[0]) });
   };
   if (go) go.onclick = () => readIt(CMP.file);
-  if (drop) drop.onclick = () => { CMP.file = CMP.read = null; render(); };
+  if (drop) drop.onclick = () => { CMP.file = CMP.read = CMP.pdf = null; render(); };
   if (sv) sv.onclick = async () => {
     const figs = {};
     $$('.cmpTick').forEach(t => { if (t.checked) figs[t.dataset.k] = t.dataset.v; });

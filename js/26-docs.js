@@ -13,13 +13,15 @@ async function fillDocPanels(root) {
     try { r = await api('GET', 'doclinks?target=' + encodeURIComponent(target) + '&key=' + encodeURIComponent(key)); }
     catch (x) { el.innerHTML = '<p class="muted">' + esc(x.message) + '</p>'; continue; }
     el.innerHTML = '<div class="row between"><h3>' + esc(el.dataset.dtitle || 'Documents') + ' <span class="muted small">' + r.documents.length + '</span></h3>' +
-      (isAdmin() ? '<button data-dlink>Link a document already kept…</button>' : '') + '</div>' +
+      '<span>' + (r.documents.filter(canSave).length > 1 && typeof PHONE === 'undefined' ? '<button data-saveall>Download all (zip)</button> ' : '') + (isAdmin() ? '<button data-dlink>Link a document already kept…</button>' : '') + '</span></div>' +
       (r.documents.length ? '<table class="tbl"><tbody>' + r.documents.map(d => '<tr><td><b>' + recLink('document', d.id, d.title) + '</b> <span class="muted small">' +
         esc([d.kind, d.doc_date ? ukDate(d.doc_date) : '', d.why].filter(Boolean).join(' · ')) + '</span></td><td class="nowrap">' + docButtons(d) +
         (d.link_id && isAdmin() ? ' <button data-unlink="' + d.link_id + '">Remove from here</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
         : '<p class="muted">' + (target === 'property' ? 'Nothing linked here from another property. The documents kept for this property are in the list above.' : 'No documents here yet.') + '</p>') +
       (isAdmin() ? '<label class="ibdrop small"><input type="file" multiple accept=".pdf,image/*" hidden><b>Drop files here</b><span>or click to choose. They are kept on this PC and attached here.</span></label>' : '');
     wireDocButtons(el, () => fillDocPanels(root));
+    const all = $('[data-saveall]', el);
+    if (all) all.onclick = () => saveDocs(r.documents.filter(canSave).map(d => d.id).slice(0, 200), all);
     $$('[data-unlink]', el).forEach(b => { b.onclick = async () => {
       try { await api('POST', 'doclinks', { action: 'unlink', link_id: +b.dataset.unlink, reason: 'removed from this ' + (r.target || 'record').toLowerCase() }); toast('Removed from here (the document is kept; it can be put back from History).'); fillDocPanels(root); }
       catch (x) { toast(x.message, true); }
@@ -72,6 +74,7 @@ SCREEN_FN.documents = async main => {
   main.innerHTML = '<div class="hero"><div><h1>All documents</h1><div class="sub">Every document the program keeps or links to, newest first. Search by a word from the title, file name or kind; ' +
     'files link themselves to the payment, bank line, supplier and bill they belong to (click a title to see where it is linked).</div></div></div>' +
     '<div class="row"><input id="dsQ" placeholder="Search, for example boiler 2026" value="' + esc(q) + '" style="max-width:420px"><button id="dsGo" class="primary">Search</button>' +
+    (r.found.filter(canSave).length > 1 && typeof PHONE === 'undefined' ? '<button id="dsSave" title="Every file listed below, in one zip">Download these ' + r.found.filter(canSave).length + ' (zip)</button>' : '') +
     (isAdmin() ? '<span class="grow"></span><button id="dsAuto" title="Link every file to what it plainly belongs to (this also happens by itself after each change)">Link files now</button>' : '') + '</div>' +
     '<div class="card">' + (r.found.length ? '<table class="tbl"><thead><tr><th>Document</th><th>Kind</th><th>Dated</th><th>Property</th><th>Also linked to</th><th></th></tr></thead><tbody>' +
       r.found.map(d => '<tr><td><b>' + recLink('document', d.id, d.title) + '</b>' + (d.file_name ? '<div class="muted small">' + esc(d.file_name) + '</div>' : '') + '</td><td>' + esc(d.kind || '') + '</td><td>' + ukDate(d.doc_date) +
@@ -81,6 +84,8 @@ SCREEN_FN.documents = async main => {
   const go = () => { S.docq = $('#dsQ').value; render(); };
   $('#dsGo').onclick = go;
   $('#dsQ').onkeydown = e => { if (e.key === 'Enter') go(); };
+  const sv = $('#dsSave');
+  if (sv) sv.onclick = () => saveDocs(r.found.filter(canSave).map(d => d.id), sv);
   const au = $('#dsAuto');
   if (au) au.onclick = async () => {
     try { const x = await api('POST', 'doclinks', { action: 'autolink' }); toast(x.linked ? x.linked + ' link' + (x.linked === 1 ? '' : 's') + ' made. Each says why and can be taken off.' : 'Every file is already linked to what it plainly belongs to.'); render(); }

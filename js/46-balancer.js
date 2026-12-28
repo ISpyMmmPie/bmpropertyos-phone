@@ -3,6 +3,74 @@
    It is a working paper: no record, tax figure or accountants' figure is changed. */
 'use strict';
 
+/* 0.81.0: the return shown beside Match off. The PDF is held in this window's memory only (CMP.pdf), for the owner and year
+   it was read for; it goes when the program closes, on signing out, or with Put it away. */
+function balKeep(b64, r, d) {
+  const pages = {};
+  ((r && r.lines) || []).forEach(l => { if (l.page) pages[l.key] = l.page; });
+  CMP.pdf = { b64, pages, person: d.person_id, year: (r && r.tax_year) || d.year || d.tax_year };
+}
+const balHeld = v => CMP.pdf && CMP.pdf.person === v.person_id && CMP.pdf.year === v.tax_year ? CMP.pdf : null;
+
+async function balReturn(v, say) {
+  const box = $('#balPdf'), card = $('#modal .card'), pdf = balHeld(v);
+  card.classList.toggle('balwide', !!pdf);
+  if (!pdf) {
+    box.innerHTML = '<div class="row"><label class="filebtn">Show the return beside this <input type="file" id="balFile" accept="application/pdf,.pdf"></label></div>' +
+      '<p class="small muted">The PDF is only shown, not saved.</p>';
+    $('#balFile').onchange = async () => {
+      const f = $('#balFile').files[0];
+      if (!f) return;
+      if (f.size > 20 * 1024 * 1024) return say('That PDF is over 20 MB.');
+      const b64 = await fileToB64(f);
+      let r = null;
+      try { r = await api('POST', 'returnpdf', { action: 'read', person_id: v.person_id, tax_year: v.tax_year }, [{ field: 'file0', filename: 'return.pdf', b64 }]); } catch (x) { /* it can still be looked at */ }
+      if (!$('#balPdf')) return;
+      balKeep(b64, r, v);
+      const other = r && r.tax_year && r.tax_year !== v.tax_year;
+      if (other) CMP.pdf.year = v.tax_year;
+      say(other ? 'This return is for ' + r.tax_year + ', not ' + v.tax_year + '.' : r && r.name_found === false ? v.person + '\'s name was not found in this PDF. Check it is their return.' : '');
+      balReturn(v, say);
+    };
+    return;
+  }
+  const at = pdf.pages[v.line_key];
+  box.innerHTML = '<div class="row between"><b>The return</b><span class="row balnav"><button id="balPrev" aria-label="Page before">‹</button><span id="balPage" role="status"></span><button id="balNext" aria-label="Next page">›</button>' +
+    '<button id="balOut" aria-label="Smaller">−</button><button id="balIn" aria-label="Bigger">+</button><button id="balAway" title="Stop holding this PDF">Put it away</button></span></div>' +
+    (at ? '<p class="small muted">Opened at page ' + at + ', where this line was read.</p>' : '') + '<div id="balSheet" tabindex="0" aria-label="Page of the return"><canvas></canvas></div>';
+  $('#balAway').onclick = () => { CMP.pdf = null; balReturn(v, say); };
+  let doc;
+  try {
+    const lib = await pdfLib();
+    doc = await lib.getDocument({ data: b64bytes(pdf.b64), isEvalSupported: false, useSystemFonts: true }).promise;
+  } catch (x) {
+    if ($('#balSheet')) $('#balSheet').innerHTML = '<p class="bad">' + (x && x.name === 'PasswordException' ? 'This PDF needs a password to open. Save a copy without one.' : 'This PDF could not be shown.') + '</p>';
+    return;
+  }
+  const sheet = $('#balSheet');
+  if (!sheet || !box.isConnected) { doc.destroy(); return; }
+  let n = Math.min(at || 1, doc.numPages), zoom = 1, turn = 0, task = null;
+  const draw = async () => {
+    const mine = ++turn;
+    if (task) task.cancel();
+    $('#balPage').textContent = 'Page ' + n + ' of ' + doc.numPages;
+    $('#balPrev').disabled = n === 1; $('#balNext').disabled = n === doc.numPages;
+    const page = await doc.getPage(n);
+    if (mine !== turn || !sheet.isConnected) return;
+    const dpr = window.devicePixelRatio || 1, base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.max(280, sheet.clientWidth - 20) / base.width * zoom * dpr }), c = document.createElement('canvas');
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = Math.floor(vp.width / dpr) + 'px'; c.dataset.page = n;
+    task = page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+    try { await task.promise; } catch (x) { return; }               // another page was asked for first
+    if (mine === turn && sheet.isConnected) sheet.replaceChildren(c);
+  };
+  const go = k => { n = Math.max(1, Math.min(doc.numPages, n + k)); sheet.scrollTop = 0; draw(); };
+  const size = k => { zoom = Math.max(0.5, Math.min(3, zoom + k)); draw(); };
+  $('#balPrev').onclick = () => go(-1); $('#balNext').onclick = () => go(1);
+  $('#balOut').onclick = () => size(-0.25); $('#balIn').onclick = () => size(0.25);
+  await draw();
+}
+
 const balSigned = p => (p > 0 ? '+' : '') + cmpMoney(p);
 const balFollows = l => l.reasons.some(x => x.code === 'FOLLOWS' && x.sure === 'Fits exactly');
 
@@ -55,7 +123,7 @@ function balOpen(v) {
         '<td>' + esc(r.words) + (r.hint ? ' ' + pill('Suggested', 'ok') : '') + (r.where ? '<div class="small muted">' + esc(r.where.replace('which the program has in', 'The program has it in').replace('which the program left out', 'The program left it out').replace('which the program did not count', 'The program did not count it').replace(/^on your/, 'On your')) + '</div>' : '') + '</td><td class="num">' + esc(balSigned(r.amount_p)) + '</td></tr>').join('') +
       '</tbody></table></div>' : '<p class="small">Nothing here.</p>');
   };
-  m.innerHTML = '<div class="card form tlwide" role="dialog" aria-modal="true" aria-labelledby="balT" style="max-width:980px;width:92vw">' +
+  m.innerHTML = '<div class="card form tlwide" role="dialog" aria-modal="true" aria-labelledby="balT"><div class="balcols"><div class="balwork">' +
     '<h2 id="balT">Match off: ' + esc((v.box ? 'box ' + v.box + ', ' : '') + v.label) + '</h2>' +
     '<p>' + esc(v.person) + ', ' + esc(v.tax_year) + '. The accountants have ' + esc(pounds(v.accountant_p)) + ' and the program has ' + esc(pounds(v.app_p)) + '. ' +
     'Tick or type what makes up the difference. This is your working paper only: it changes no record and no tax figure.</p>' +
@@ -69,7 +137,7 @@ function balOpen(v) {
     '<div class="row balnew"><input id="balWords" maxlength="200" placeholder="What it is" aria-label="What it is"><input id="balAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount in pounds" style="width:110px">' +
     '<select id="balSide" aria-label="Which way"><option value="1">Accountants have more ' + what + '</option><option value="-1">Accountants have less ' + what + '</option></select><button id="balAdd">Add</button><button id="balRest">Use what is left</button></div>' +
     '<label>Note (for example what the accountants said)<input id="balNote" maxlength="500" value="' + esc(v.note) + '"></label>' +
-    '<p class="muted" id="balMsg" role="alert"></p><div class="row"><button class="primary" id="balSave">Save</button><button id="balNo">Cancel</button></div></div>';
+    '<p class="muted" id="balMsg" role="alert"></p><div class="row"><button class="primary" id="balSave">Save</button><button id="balNo">Cancel</button></div></div><div id="balPdf" class="noprint"></div></div></div>';
   if (v.kind !== 'income' && v.kind !== 'expense' && v.kind !== 'finance' && v.kind !== 'allowance') {
     $('#balSide').options[0].textContent = 'Accountants\' figure is higher'; $('#balSide').options[1].textContent = 'Accountants\' figure is lower';
   }
@@ -122,5 +190,6 @@ function balOpen(v) {
     if (e.key === 'Enter' && ['balWords', 'balAmt'].includes(e.target.id)) { e.preventDefault(); addTyped(); }
   };
   draw();
+  balReturn(v, say);
   $('#balNo').focus();
 }
