@@ -437,6 +437,15 @@ html.bigtext .nav, html.bigtext .drawer { height: calc(100vh / 1.125); }
 .rcmatch { background: var(--soft); border-radius: 8px; padding: 8px 10px; }
 .rcsug { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
 .rcmatch .row { margin-top: 6px; }
+/* 0.79.0: search, filters and mass change on Bank */
+.rcfind { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; }
+.rcfind input, .rcfind select { width: auto; } .rcfind #rcQ { flex: 1 1 260px; } .rcfind #rcKind { max-width: 230px; } .rcfind #rcMin, .rcfind #rcMax { width: 84px; }
+.rcfind label { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.rcpair { display: inline-flex; gap: 8px; } .rcpotlist .nowrap { white-space: nowrap; }
+.rchead { gap: 12px; align-items: center; flex-wrap: wrap; margin: 4px 2px 8px; } .rclast { margin-bottom: 8px; }
+.rctick { width: 18px; height: 18px; flex: none; align-self: center; cursor: pointer; }
+.rcline.ticked { background: var(--sel); box-shadow: -8px 0 0 var(--sel), 8px 0 0 var(--sel); }
+.rcbar { z-index: 3; flex-wrap: wrap; } .rcpotlist { max-height: 45vh; overflow: auto; margin: 8px 0; }
 
 /* 0.48.0: the menu in sections that open and close */
 .navtoggle { display: flex; width: 100%; align-items: center; justify-content: space-between; background: none; border: 0; border-radius: 0; cursor: pointer; text-align: left; font: inherit; font-size: 11px; box-shadow: none; }
