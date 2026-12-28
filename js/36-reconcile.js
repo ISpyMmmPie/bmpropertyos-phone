@@ -31,8 +31,8 @@ function rcLine(ln, admin) {
     right = (s.length ? s.map(x => '<div class="rcsug"><div class="grow">' + rcEntry(x) + (x.days ? '<div class="muted small">' + x.days + ' day' + (x.days === 1 ? '' : 's') + ' apart</div>' : '') + '</div>' +
         (admin ? '<button class="primary" data-rmatch="' + ln.id + ':' + x.id + '">Match</button>' : '') + '</div>').join('')
       : '<p class="muted small">No payment in Money in and out has this amount within 10 days.</p>') + rcLast(ln, admin) +
-      (ln.hh ? '<div class="rcsug rchh"><div class="grow">' + (admin ? '<label class="inline"><input type="checkbox" class="rchhtick" data-line="' + ln.id + '"> ' : '') +
-        '<span class="muted">For the house:</span> <b>' + esc(ln.hh.cat) + '</b>' + (admin ? '</label>' : '') + '<div class="muted small">' + esc(ln.hh.why) + '</div></div>' +
+      (ln.hh ? '<div class="rcsug rchh"><div class="grow">' + (admin ? '<label class="inline" style="justify-content:flex-start"><input type="checkbox" class="rchhtick" style="width:auto;flex:none" data-line="' + ln.id + '"> ' : '') +
+        '<span class="muted">For the house:</span> <b>' + esc(ln.hh.cat) + '</b>' + (admin ? '</label>' : '') + (ln.hh.sure ? '' : ' ' + pill('check', 'warn')) + '<div class="muted small">' + esc(ln.hh.why) + '</div></div>' +
         (admin ? '<button class="primary" data-rhhok="' + ln.id + '">Save</button>' : '') + '</div>' : '') +
       (admin ? '<div class="row"><button data-rnew="' + ln.id + '">For a property: record it…</button> <button data-rhh="' + ln.id + '">For the house or me…</button>' +
         (ln.amount_p < 0 ? ' <button data-rshare="' + ln.id + '" title="Put it on the shared-costs tab: the other person owes their part">Share it…</button>' : '') + '</div>' : '');
@@ -122,8 +122,8 @@ SCREEN_FN.reconcile = async main => {
         '. Usually a statement is missing for those dates: bring it in. Nothing has been changed.</span></div>' : '') +
       (Object.keys(months).length > 1 ? '<div class="row mfilters"><button class="chip' + (RC.month ? '' : ' on') + '" data-rmonth="">All months</button>' + Object.keys(months).sort().map(m =>
         '<button class="chip' + (RC.month === m ? ' on' : '') + '" data-rmonth="' + m + '">' + mMonth(m) + (months[m].todo ? ' <span class="muted">' + months[m].todo + ' to do</span>' : ' ✓') + '</button>').join('') + '</div>' : '') +
-      (admin && lines.some(l => l.hh && l.state === 'to_do') ? '<div class="row noprint"><span class="muted small">Lines that look like household costs show a suggestion.</span><span class="grow"></span>' +
-        '<button id="rcHhAll">Tick every household suggestion</button><button class="primary" id="rcHhSave">Save the ticked</button></div>' : '') +
+      (admin && lines.some(l => l.hh && l.state === 'to_do') ? '<div class="row noprint"><span class="muted small">Lines that look like household costs show a suggestion. Ones marked "check" are guesses: tick those yourself.</span><span class="grow"></span>' +
+        '<button id="rcHhAll">Tick every sure suggestion</button><button class="primary" id="rcHhSave">Save the ticked</button></div>' : '') +
       '<div class="card">' + (Object.keys(groups).sort().reverse().map(g => '<div class="mgroup"><div class="mhead"><b>' + mMonth(g) + '</b><span class="muted small">' + groups[g].length + ' line' + (groups[g].length === 1 ? '' : 's') + '</span></div>' +
         groups[g].map(l => rcLine(l, admin)).join('') + '</div>').join('') ||
         (!RC.allYears && ((d.accounts.find(a => a.id === v.account.id) || {}).to_do || 0) > todo ?       /* 0.63.0: the work is in another year: say so */
@@ -154,7 +154,11 @@ SCREEN_FN.reconcile = async main => {
     if (!items.length) return toast('Tick the suggestions to save first.', true);
     hhSave(items);
   };
-  const ta = $('#rcHhAll'); if (ta) ta.onclick = () => $$('.rchhtick', main).forEach(c => { c.checked = true; });
+  const ta = $('#rcHhAll'); if (ta) ta.onclick = () => {
+    let n = 0;
+    $$('.rchhtick', main).forEach(c => { const l = v.lines.find(x => x.id === +c.dataset.line); if (l.hh.sure) { c.checked = true; n++; } });
+    toast(n ? n + ' ticked. Look down the list, then press Save the ticked.' : 'No sure suggestions here: tick the ones you agree with.');
+  };
   $$('[data-rhh]', main).forEach(b => { b.onclick = async () => {
     const l = v.lines.find(x => x.id === +b.dataset.rhh);
     const r = await ask('For the house or me', ukDate(l.date) + ' · ' + esc(l.payee || '') + ' · ' + pounds(Math.abs(l.amount_p)) + (l.amount_p > 0 ? ' in' : ' out') +
