@@ -225,6 +225,8 @@ function phoneAdd(kind) {
     '<p class="row"><button class="primary" type="submit" id="paSend">Send to the laptop</button><button type="button" id="paBack">Back</button></p></form></div>';
   m.hidden = false;
   $('#paBack').onclick = () => phoneAdd();
+  /* 0.83.0: a message about a box goes as soon as it is filled in */
+  $('#paForm').addEventListener('input', ev => { const s = ev.target.closest('label') && $('.err', ev.target.closest('label')); if (s) s.textContent = ''; });
   $('#paForm').onsubmit = async ev => {
     ev.preventDefault();
     $$('.err', m).forEach(x => { x.textContent = ''; });

@@ -71,7 +71,7 @@ function psWhere(d, admin) {
     d.normal_p != null ? '<p>On top of ' + psP(d.fixed_p) + ' of fixed costs. The average of ' + psN(d.months, 'whole month') + ', without one-offs.</p>' : '']);
   h += '<div class="pscards">';
   if (d.cats.length) h += psCard(d.cats_month ? hhMonthName(d.cats_month) + ' against a normal month' : 'This pay month against a normal month', d.cats.map(c =>
-    '<div class="pscat"><div class="psrow"><a data-pscat="' + esc(c.category) + '"><b>' + esc(c.category) + '</b></a><span class="muted small">' + psP(c.now_p) + ' of ' + psP(c.normal_p) + (c.share != null ? ', ' + c.share + '% of pay' : '') + '</span></div>' +
+    '<div class="pscat"><div class="psrow"><a data-pscat="' + esc(c.category) + '"><b>' + esc(c.category) + '</b></a><span class="muted small">' + psP(c.now_p) + ' of ' + psP(c.normal_p) + (c.share != null ? ', ' + (c.share || (c.normal_p > 0 ? 'under 1' : 0)) + '% of pay' : '') + '</span></div>' +
     '<div class="psbar"><span style="width:' + Math.max(0, c.now_p * 100 / max).toFixed(1) + '%"></span><i style="left:' + Math.max(0, Math.min(99.4, c.normal_p * 100 / max)).toFixed(1) + '%"></i></div></div>').join('') +
     '<p class="muted small">The line marks your normal month.</p>');
   const top = Math.max(1, ...d.bars.map(b => b.usual_p + b.one_off_p));
@@ -198,7 +198,7 @@ SCREEN_FN.hhpersonal = async main => {
     const pl = d.plan || {};
     if (admin && (pl.take_home_p == null || !pl.payday || pl.goal_p == null)) h += '<div class="psnote"><span>Tell it your pay, payday and saving goal to get the most from this page.</span><button class="primary" id="psStart">Set them</button></div>';
     h += ({ today: psToday, where: psWhere, next: psNext, whatif: psWhatIf, save: psSave })[PS.tab](d, admin);
-    if (d.warn.length) h += '<section class="card pscard"><h3>What these figures leave out</h3>' + d.warn.map(w => '<p>' + esc(w.text) + (w.kind === 'todo' && admin ? ' <button data-pstodo="1">Give them a category</button>' : '') + '</p>').join('') + '</section>';
+    if (d.warn.length) h += '<section class="card pscard"><h3>Worth knowing about these figures</h3>' + d.warn.map(w => '<p>' + esc(w.text) + (w.kind === 'todo' && admin ? ' <button data-pstodo="1">Give them a category</button>' : '') + '</p>').join('') + '</section>';
   }
   main.innerHTML = h + '<div id="psDetails"></div></div>';
   if (PS.tab === 'details') { PM.person = PM.person && PS.person === PM.person ? PM.person : PS.person; await PM_DETAILS($('#psDetails')); $$('[data-pmp]', main).forEach(b => { b.onclick = () => { PM.person = PS.person = +b.dataset.pmp; render(); }; }); }

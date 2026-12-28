@@ -1,6 +1,6 @@
 /* BMPropertyOS 0.13.0: Pay and other income, and the two tax years.
    - Pay and other income: payslips and P60s read from their PDFs (bmpos/paydocs.py), checked and ticked before
-     anything is saved; or typed in. The year's total (bmpos/pay.py) feeds Owners and tax.
+     anything is saved; or typed in. The year's total (bmpos/pay.py) feeds Tax summary.
    - The year bar on every screen: the return being prepared and the day-to-day year. Records always go to the tax
      year of their own date. */
 'use strict';
@@ -21,7 +21,7 @@ SCREEN_FN.pay = async main => {
   let h = '<div class="hero"><div><div class="sub">Salary, bonuses, P60s, benefits and pensions: needed for the tax on the property</div><h1>Pay and other income</h1></div>' +
     '<div class="row">' + (d.people.length ? '<label>Owner <select id="pyP">' + d.people.map(p => '<option value="' + p.id + '"' + (p.id === d.person_id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' : '') +
     '<label>Tax year <select id="pyY">' + years.sort().map(y => '<option value="' + esc(y) + '"' + (y === d.year ? ' selected' : '') + '>' + esc(y + (d.years && y === d.years.return_year ? ' (return being prepared)' : d.years && y === d.years.current ? ' (this year)' : '')) + '</option>').join('') + '</select></label></div></div>';
-  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Owners and tax first.</p>'; return wirePay(main, d); }
+  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Tax summary first.</p>'; return wirePay(main, d); }
 
   if (isAdmin()) {
     h += '<div class="card"><div class="row between"><h3>Bring in payslips and P60s</h3>' +
@@ -35,14 +35,14 @@ SCREEN_FN.pay = async main => {
   h += '<div class="card"><div class="row between"><h3>' + esc(d.people.find(p => p.id === d.person_id).name) + ': pay and other income, ' + esc(d.year) + '</h3>' +
     (t.has_records ? '<div><span class="big">' + esc(t.total) + '</span> ' + pill(PAY_STATE[t.status][0], PAY_STATE[t.status][1]) + '</div>' : '') + '</div>';
   if (!t.has_records) {
-    h += '<p>No pay records for ' + esc(d.year) + ' yet. Bring in the P60 (after the year) or the latest payslip (during it). Until then Owners and tax uses the figure typed on the owner\'s row.</p>';
+    h += '<p>No pay records for ' + esc(d.year) + ' yet. Bring in the P60 (after the year) or the latest payslip (during it). Until then Tax summary uses the figure typed on the owner\'s row.</p>';
   } else {
     h += t.employments.map(e => '<div class="paybox"><div class="row between"><b>' + esc(e.employer) + (e.paye_ref ? ' <span class="muted small">PAYE ref ' + esc(e.paye_ref) + '</span>' : '') + '</b><span>' + esc(e.amount) + ' ' + pill(PAY_STATE[e.status][0], PAY_STATE[e.status][1]) + '</span></div>' +
       '<table class="grid"><tbody>' + e.lines.map(l => '<tr><td>' + esc(l.what) + '</td><td class="num" style="width:130px">' + esc(l.amount) + '</td><td style="width:110px">' + (l.basis === 'known' ? '' : pill('Estimate', 'warn')) + '</td></tr>').join('') +
       '<tr><td class="muted">Tax taken through PAYE' + (e.tax_complete ? '' : ' (so far)') + '</td><td class="num muted">' + esc(e.tax) + '</td><td></td></tr></tbody></table></div>').join('') +
       (t.others.length ? '<div class="paybox"><b>Other taxable income</b><table class="grid"><tbody>' + t.others.map(o => '<tr><td>' + esc(o.kind) + ': ' + esc(o.what) + ' (' + esc(ukDate(o.date)) + ')</td><td class="num" style="width:130px">' + esc(o.amount) + '</td><td style="width:110px">' + (o.basis === 'known' ? '' : pill('Estimate', 'warn')) + '</td></tr>').join('') + '</tbody></table></div>' : '') +
       (t.notes.length ? '<ul class="small">' + t.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
-      '<p class="muted small">Pay goes in the tax year it was paid. Without a P60 the year is an estimate: the payslip year-to-date figure, then the rest of the year at your latest regular pay (or the expected pay, if you add a pay rise), with no further bonuses assumed. This total is the "other income" on Owners and tax for ' + esc(d.year) + '.</p>';
+      '<p class="muted small">Pay goes in the tax year it was paid. Without a P60 the year is an estimate: the payslip year-to-date figure, then the rest of the year at your latest regular pay (or the expected pay, if you add a pay rise), with no further bonuses assumed. This total is the "other income" on Tax summary for ' + esc(d.year) + '.</p>';
   }
   h += '</div>';
 
@@ -143,7 +143,7 @@ function wirePay(main, d) {
   setTimeout(() => $$('[data-arch]', main).forEach(b => { b.onclick = async () => { if (await archiveIt('pay', +b.dataset.arch, 'this pay record')) render(); }; }), 0);
 }
 
-/* from Owners and tax: "Pay records" opens this screen for that owner and year */
+/* from Tax summary: "Pay records" opens this screen for that owner and year */
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('[data-topay]');
   if (!a) return;
@@ -166,7 +166,7 @@ async function yearBar() {
   const c = $('#ybChange');
   if (c) c.onclick = async () => {
     const opts = [['', 'Automatic: the year before this one (' + (+y.current.slice(0, 4) - 1) + '-' + y.current.slice(2, 4) + ')']].concat(y.tax_years.map(t => [t, t]));
-    const v = await ask('Return being prepared', 'The tax screens (Owners and tax, Pay and other income, Quarters and year end, Accountant packs) open on this year. It does not move any record: everything stays in the tax year of its own date.',
+    const v = await ask('Return being prepared', 'The tax screens (Tax summary, Pay and other income, Quarters and year end, Accountant packs) open on this year. It does not move any record: everything stays in the tax year of its own date.',
       [{ name: 'value', label: 'Tax year', type: 'select', opts, value: y.return_auto ? '' : y.return_year }, { name: 'reason', label: 'Reason', required: true }], 'Save');
     if (!v) return;
     try {

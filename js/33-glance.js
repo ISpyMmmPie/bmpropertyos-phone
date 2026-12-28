@@ -160,7 +160,13 @@ function tourButton(main, screen) {
   b.className = 'tourbtn noprint'; b.textContent = 'Show me how'; b.title = 'A short tour of this screen';
   b.onclick = () => tourStart(screen);
   const hero = $('.hero', main);
-  if (hero) (hero.lastElementChild || hero).appendChild(b); else main.prepend(b);
+  /* 0.83.0: never inside another button (Show the full tables): a click on it would press both */
+  let at = hero && (hero.lastElementChild || hero);
+  if (at && at.tagName === 'BUTTON') {
+    const w = document.createElement('div');
+    w.className = 'row noprint'; at.replaceWith(w); w.appendChild(at); at = w;
+  }
+  if (hero) at.appendChild(b); else main.prepend(b);
 }
 Object.keys(TOURS).forEach(k => {
   const fn = SCREEN_FN[k];
@@ -173,7 +179,9 @@ Object.keys(TOURS).forEach(k => {
     if (toursOn() && ustore('tour.' + k) !== 'seen') setTimeout(() => { if (!TOUR.screen && $('.hero', main)) { ustore('tour.' + k, 'seen'); tourStart(k); } }, 400);  /* 0.63.0: shown by itself once per screen only; Show me how brings it back */
   };
 });
-document.addEventListener('click', e => { if (TOUR.screen && e.target.closest && e.target.closest('.nav a')) tourEnd(false); });
+/* 0.83.0: a tour ends when another screen opens, however it was reached (the bar at the top and links too, not only the menu) */
+const renderBeforeTour = render;
+render = async function () { if (TOUR.screen && S.screen !== TOUR.screen) tourEnd(false); return renderBeforeTour.apply(this, arguments); };
 
 /* Settings: tours on or off, and show them all again */
 (function () {

@@ -164,7 +164,7 @@ function wireGrid(id, cols, rows, onEdit) {
 
 /* ---------------------------------------------------------------- the frame */
 const SCREENS = [
-  ['home', 'Home'], ['properties', 'Properties'], ['money', 'Money in and out'], ['owners', 'Owners and tax'], ['sep'],
+  ['home', 'Home'], ['properties', 'Properties'], ['money', 'Money in and out'], ['owners', 'Tax summary'], ['sep'],
   ['settings', 'Settings'], ['history', 'History of changes'], ['sep'],
   ['updates', 'Updates'], ['diagnostics', 'Diagnostics'],
 ];

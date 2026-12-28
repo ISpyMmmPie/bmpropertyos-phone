@@ -11,7 +11,7 @@ const ibField = (label, html, wide) => '<label class="gfield' + (wide ? ' wide' 
 const ibIn = (n, v, type) => '<input name="' + n + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '"' + (n === 'amount' || n.endsWith('_p') ? ' inputmode="decimal"' : '') + '>';
 
 /* 0.65.0: one way in. Every file comes through here and goes where it belongs: PDFs and photos are read on this
-   screen; a bank statement or cashbook (CSV or Excel) goes to Reconcile or Import money with the file already
+   screen; a bank statement or cashbook (CSV or Excel) goes to Bank or Import money with the file already
    chosen; a records file goes to Bring in records and an update pack to Updates (both kept in the Updates folder). */
 const IB_SHEET = /\.(csv|txt|xlsx|xlsm)$/i, IB_UPD = /\.(json|zip)$/i;
 async function ibUpload(fileList) {
@@ -149,7 +149,7 @@ function ibCard(it) {
     (f.template ? '<div class="gnote">Read with your template "' + esc(f.template) + '".</div>' : '') +
     ((s.why || []).length ? '<div class="gnote">Suggested because ' + esc(s.why.join('; ')) + '.</div>' : '') +
     (f.bank_error ? '<div class="gnote warnnote">' + esc(f.bank_error) + '</div>' : '') +
-    ((f.problems || []).length ? '<div class="gnote warnnote">The balance check did not agree on: ' + esc(f.problems.join(' ')) + ' Check these lines in Reconcile after bringing it in.</div>' : '') +
+    ((f.problems || []).length ? '<div class="gnote warnnote">The balance check did not agree on: ' + esc(f.problems.join(' ')) + ' Check these lines in the Bank screen after bringing it in.</div>' : '') +
     (f.corrected ? '<div class="gnote">' + f.corrected + ' line' + (f.corrected === 1 ? ' was' : 's were') + ' turned round (money in / out) so the balance agrees.</div>' : '') +
     ((f.notes || []).length ? '<div class="muted small">' + esc([].concat(f.notes).join(' ')) + '</div>' : '') +
     '<div class="gfields showmore">' + body + ibAutoLinks(it, action) + ibField('Note for the History (optional)', ibIn('reason', ''), true) + '</div>' +

@@ -25,7 +25,7 @@ SCREEN_FN.taxyear = async main => {
   let h = '<div class="hero"><div><div class="sub">From the bank lines to the return, step by step</div><h1>Tax year workspace</h1></div>' +
     '<div class="row">' + (d.people.length ? '<label>Owner <select id="tyP">' + d.people.map(p => '<option value="' + p.id + '"' + (p.id === d.person_id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' : '') +
     '<label>Tax year <select id="tyY">' + years.map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select></label></div></div>';
-  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Owners and tax first.</p>'; return tyWire(main, d); }
+  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Tax summary first.</p>'; return tyWire(main, d); }
   const w = d.work, r = d.ret;
   h += '<div class="tabs"><a data-tytab="steps" class="' + (TY.tab === 'steps' ? 'on' : '') + '">Steps <span class="count">' + w.done + ' of ' + w.of + '</span></a>' +
     '<a data-tytab="return" class="' + (TY.tab === 'return' ? 'on' : '') + '">The return, in HMRC\'s order <span class="count">' + r.counts.checked + ' of ' + r.counts.sections + ' checked</span></a></div>';

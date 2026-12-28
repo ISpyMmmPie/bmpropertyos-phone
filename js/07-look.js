@@ -1,10 +1,10 @@
 /* BMPropertyOS 0.7.0: the Estate Ledger-style layout. An Overview with tiles and "Coming up", one page per
-   property with tabs, a Data checks page, and documents kept as links (for example to Google Drive).
+   property with tabs, a Things to check page, and documents kept as links (for example to Google Drive).
    Every figure comes from the engine (bmpos/overview.py, bmpos/checks.py). Every add, change and archive is
    recorded and can be put back. */
 'use strict';
 
-SCREENS.splice(SCREENS.findIndex(s => s[0] === 'properties') + 1, 0, ['checks', 'Data checks']);
+SCREENS.splice(SCREENS.findIndex(s => s[0] === 'properties') + 1, 0, ['checks', 'Things to check']);
 SCREENS[SCREENS.findIndex(s => s[0] === 'home')][1] = 'Overview';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -57,8 +57,8 @@ SCREEN_FN.home = async main => {
     '<div class="tiles">' + o.tiles.map(t => '<div class="tile go ' + esc(t.level || '') + '" data-go="' + esc(t.go) + '"><div class="muted">' + esc(t.label) + '</div><div class="big">' + esc(t.value) + '</div><div class="note">' + esc(t.note || ' ') + '</div></div>').join('') + '</div>' +
     '<div class="cols"><div class="card"><div class="row between"><h3>Coming up</h3><span class="muted small">next ' + o.days + ' days, and anything overdue</span></div>' +
     (o.coming_up.length ? o.coming_up.map(e => eventRow(e, true)).join('') : '<p class="muted">Nothing dated in the next ' + o.days + ' days.</p>') + '</div>' +
-    '<div class="card"><div class="row between"><h3>Data checks</h3><a data-go="checks">See all</a></div>' +
-    (o.checks.length ? o.checks.map(f => checkCard(f, true)).join('') : '<p class="muted">' + pill('All clear', 'ok') + ' Nothing to look at.</p>') + '</div></div>' +
+    '<div class="card"><div class="row between"><h3>Things to check</h3><a data-go="checks">See all</a></div>' +       /* 0.83.0: the first few; the full list has its own screen */
+    (o.checks.length ? o.checks.slice(0, 4).map(f => checkCard(f, true)).join('') : '<p class="muted">' + pill('All clear', 'ok') + ' Nothing to look at.</p>') + '</div></div>' +
     '<div class="card"><h3>By property, ' + esc(o.year) + '</h3><div class="bars">' + o.by_property.map(b =>
       '<div class="bar"><a data-go="properties" data-prop="' + b.id + '">' + esc(b.property) + '</a><div><div class="track" title="Money in"><div class="fill" style="width:' + Math.round(100 * b.in_p / maxRoll) + '%"></div></div>' +
       '<div class="track" style="margin-top:3px" title="Money out"><div class="fill" style="background:var(--accent);width:' + Math.round(100 * b.out_p / maxRoll) + '%"></div></div></div>' +
@@ -69,18 +69,18 @@ SCREEN_FN.home = async main => {
       { key: 'taxable', label: 'Taxable property profit', width: 170, num: true },
       { key: 'est', label: 'Extra tax from property', width: 260, render: r => esc(r.estimate.text) + ' ' + statusPill(r.estimate.status) },
       { key: 'why', label: 'Note', width: 360, render: r => '<span class="muted">' + esc(r.estimate.status === 'known' ? '' : (r.estimate.why || '')) + '</span>' }], h.people) +
-    '<p class="muted small" style="margin-top:8px">Details and the SA105 boxes: <a data-go="owners">Owners and tax</a>.</p></div>';
+    '<p class="muted small" style="margin-top:8px">Details and the SA105 boxes: <a data-go="owners">Tax summary</a>.</p></div>';
   wireChecks(main);
   $$('.tile[data-go]', main).forEach(t => { t.onclick = () => goTo(t.dataset.go); });
 };
 
-/* ---------------------------------------------------------------- Data checks */
+/* ---------------------------------------------------------------- Things to check */
 SCREEN_FN.checks = async main => {
   await loadP();
   const d = await api('GET', 'checks');
   const show = P.checkShow || 'open';
   const items = d.items.filter(f => show === 'all' ? true : show === 'fine' ? f.fine : !f.fine && (show === 'open' || f.level === show));
-  main.innerHTML = '<div class="hero"><div><div class="sub">Your records, checked</div><h1>Data checks</h1></div><div class="sub">' +
+  main.innerHTML = '<div class="hero"><div><div class="sub">Your records, checked</div><h1>Things to check</h1></div><div class="sub">' +
     d.counts.problems + ' problem' + (d.counts.problems === 1 ? '' : 's') + ' · ' + d.counts.warnings + ' warning' + (d.counts.warnings === 1 ? '' : 's') + ' · ' + d.counts.fine + ' marked fine</div></div>' +
     '<p class="muted">Plain rules run over your records. Nothing is changed. Fix a problem where it lives ("Go there"), or mark it "Fine as it is" with a reason (recorded, and it can be put back).</p>' +
     '<div class="row" style="margin-bottom:12px">' + [['open', 'To look at'], ['problem', 'Problems'], ['warning', 'Warnings'], ['fine', 'Marked fine'], ['all', 'All']].map(x =>

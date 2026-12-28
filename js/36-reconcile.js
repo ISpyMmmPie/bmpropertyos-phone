@@ -103,7 +103,7 @@ async function rcImports(after, account) {
     if (i.matched) notes.push(rcN(i.matched, 'line is', 'lines are') + ' matched to payments you already had. Those payments stay in Money in and out, no longer matched.');
     if (i.answered) notes.push(rcN(i.answered, 'line was', 'lines were') + ' answered for the house or set aside. Those answers go with the lines.');
     if (i.payments_kept) notes.push(rcN(i.payments_kept, 'payment') + ' recorded from it ' + (i.payments_kept === 1 ? 'has' : 'have') + ' a document, repair job or agent statement, so ' + (i.payments_kept === 1 ? 'it stays' : 'they stay') + ' in Money in and out.');
-    if (i.home) notes.push(rcN(i.home, 'line was', 'lines were') + ' recorded as use of home. Check Mileage and home use afterwards: that is not changed here.');
+    if (i.home) notes.push(rcN(i.home, 'line was', 'lines were') + ' recorded as use of home. Check Mileage and use of home afterwards: that is not changed here.');
     const what = [i.payments ? rcN(i.payments, 'payment') : '', i.shared ? rcN(i.shared, 'shared cost') : ''].filter(Boolean).join(' and ');
     const r = await ask('Remove this statement', '<b>' + esc(i.name) + '</b>: ' + rcN(i.lines, 'line') + ', ' + ukDate(i.first) + ' to ' + ukDate(i.last) + ', taken off ' + esc(account.name) +
       '. You can put it back from the same list.' + (notes.length ? '<br><br>' + notes.map(esc).join('<br>') : ''),
@@ -341,7 +341,7 @@ SCREEN_FN.reconcile = async main => {
         { name: 'payee', label: 'Paid to or from', value: (t && t.payee) || l.payee || '' }, { name: 'description', label: 'Description', value: l.details || (t && t.description) || '' },
         { name: 'reason', label: 'Reason (kept in the History of changes)', value: t ? 'same as ' + ukDate(t.date) : '' }], 'Record');
       if (r) post(Object.assign({ action: 'record', line: l.id, tenancy_id: t && t.cat === 'rent' ? t.tenancy_id : null }, r),
-        r.cat === 'use_of_home' ? 'Kept as a household cost under Mileage and home use (only its business share is claimed). The line is dealt with.' : 'Recorded and matched. Undo is beside it.');
+        r.cat === 'use_of_home' ? 'Kept as a household cost under Mileage and use of home (only its business share is claimed). The line is dealt with.' : 'Recorded and matched. Undo is beside it.');
     }
   }
   const aa = $('#rcAddAcc');
@@ -365,15 +365,19 @@ SCREEN_FN.reconcile = async main => {
   async function bringIn(file, f) {
     let pv;
     try { pv = await api('POST', 'bank', { action: 'preview', account: v.account.id }, [file]); } catch (x) { toast(x.message, true); return; }
+    const same = pv.same || [];              // 0.83.0: here already, from another kind of file (a PDF and a CSV of one month)
     const cols = Object.entries(pv.columns).map(([k, n]) => esc(n)).join(', ');
     const r = await ask('Bring in ' + f.name, '<b>' + pv.new + ' new line' + (pv.new === 1 ? '' : 's') + '</b>' + (pv.already ? ' (' + pv.already + ' already here, skipped)' : '') +
       (pv.first ? ', ' + ukDate(pv.first) + ' to ' + ukDate(pv.last) : '') + '. In £' + esc(pv.money_in) + ', out £' + esc(pv.money_out) + '.<br><span class="muted small">Columns read: ' + cols + '</span>' +
       (pv.pots ? '<br><span class="small">This PDF also holds ' + rcN(pv.pots, 'pot statement') + (pv.pot_lines ? ' (' + rcN(pv.pot_lines, 'line') + ')' : '') + '. They are left out: money moved to and from a pot is already on this account\'s own lines.</span>' : '') +
+      (same.length ? '<br><span class="pill warn">' + rcN(same.length, 'line') + ' left out</span> <span class="small">The same day and amount came in already from ' + esc(same[0].source ? '"' + same[0].source + '"' : 'another file') +
+        ', for example ' + ukDate(same[0].date) + ' ' + esc(same[0].payee) + ' £' + esc(same[0].amount.replace('-', '')) + (same[0].held ? ' (kept as "' + esc(same[0].held) + '")' : '') + '. Banks word their PDF and spreadsheet differently.</span>' : '') +
       (pv.breaks.length ? '<br><span class="pill warn">The running balance does not add up on ' + pv.breaks.length + ' line' + (pv.breaks.length === 1 ? '' : 's') + '</span> <span class="small">first: ' +
         ukDate(pv.breaks[0].date) + ' ' + esc(pv.breaks[0].payee) + ', expected £' + esc(pv.breaks[0].expected) + ', the file shows £' + esc(pv.breaks[0].shown) + '. Check the file is the whole statement.</span>' : '') +
       (pv.problems.length ? '<br><span class="pill warn">' + pv.problems.length + ' row' + (pv.problems.length === 1 ? '' : 's') + ' could not be read</span> <span class="small">' + esc(pv.problems.slice(0, 3).join('; ')) + '</span>' : ''),
-      [{ name: 'reason', label: 'Reason (kept in the History of changes)', value: 'statement ' + f.name }], pv.new ? 'Bring in' : 'Close');
-    if (!r || !pv.new) return;
-    try { const x = await api('POST', 'bank', { action: 'bring_in', account: v.account.id, reason: r.reason }, [file]); RC.show = 'to_do'; toast(x.added + ' lines brought in.'); render(); } catch (e) { toast(e.message, true); }
+      (same.length ? [{ name: 'same', label: rcN(same.length, 'line') + ' that look the same', type: 'select', opts: [['', 'Leave them out (they are here already)'], ['1', 'Bring them in too (they are different payments)']] }] : [])
+        .concat([{ name: 'reason', label: 'Reason (kept in the History of changes)', value: 'statement ' + f.name }]), pv.new || same.length ? 'Bring in' : 'Close');
+    if (!r || !(pv.new || r.same)) return;
+    try { const x = await api('POST', 'bank', { action: 'bring_in', account: v.account.id, reason: r.reason, same_too: r.same || '' }, [file]); RC.show = 'to_do'; toast(x.added + ' lines brought in.'); render(); } catch (e) { toast(e.message, true); }
   }
 };

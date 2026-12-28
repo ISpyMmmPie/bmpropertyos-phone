@@ -34,7 +34,7 @@ SCREEN_FN.hhpersonal = async main => {
       d.fixed.map(f => '<tr><td>' + recLink(f.table, f.id, f.what) + '<div class="muted small">' + esc(f.kind) + '</div></td><td class="num">' + esc(pounds(f.monthly_p)) + '</td></tr>').join('') +
       '<tr class="tot"><td><b>Total</b></td><td class="num"><b>' + esc(pounds(d.fixed_p)) + '</b></td></tr></tbody></table>'
     : '<p class="muted">Nothing yet. Your own bills are on <a data-go="hhbills">Bills and subscriptions</a> (Whose = you), what you pay in is under Who pays in there, and savings with a monthly amount are on Wealth.</p>') +
-    '<p class="muted small">Your own bills paid from the account you pay into are covered by what you pay in, so they are not counted twice.</p></div>';
+    '<p class="muted small">Your own bills paid from the account you pay into are covered by what you pay in, so they are not counted twice.</p>' + ((d.pension || []).length ? '<p class="muted small">' + esc(d.pension.map(p => p.what + ' (' + pounds(p.monthly_p) + ')').join(' and ')) + ' is taken to come out of your pay before you get it. If you pay it yourself, set "Paid in from" on <a data-go="wealth">Wealth</a>.</p>' : '') + '</div>';
   h += '<div class="card"><h3>What you spent on yourself</h3>' + (d.spent_by.length ? '<table class="grid"><tbody>' +
       d.spent_by.map(c => '<tr><td><a data-pmcat="' + esc(c[0]) + '">' + esc(c[0]) + '</a></td><td class="num">' + esc(pounds(c[1])) + '</td></tr>').join('') + '</tbody></table>'
     : '<p class="muted">Nothing categorised on your own accounts in ' + esc(hhMonthName(d.month)) + '.</p>') +

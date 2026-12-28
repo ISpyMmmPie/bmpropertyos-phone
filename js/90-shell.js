@@ -59,8 +59,8 @@ tabGroup([['taxyear', 'The return, step by step'], ['owners', 'Tax summary'], ['
 tabGroup([['forecast', 'Next 12 months'], ['planner', 'Buy another property'], ['scenarios', 'Sell, refinance or release equity'], ['retire', 'Retirement']], 'plantabs');
 
 /* plain names for the screens (the old name stays in the help where it differs) */
-const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports', travel: 'Mileage and home use',
-  yearend: 'Quarterly totals and year end', intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier', reconcile: 'Bank', forecast: 'Plans' };
+const PLAIN_NAMES = { home: 'Home', checks: 'Things to check', owners: 'Tax summary', import: 'Bank imports',
+  intake: 'Bring in a records file', history: 'History of changes', mail: 'Emails', diagnostics: 'Health and backups', suppliers: 'Spending by supplier', reconcile: 'Bank', forecast: 'Plans' };
 SCREENS.forEach(s => { if (PLAIN_NAMES[s[0]]) s[1] = PLAIN_NAMES[s[0]]; });
 
 NAV_GROUPS.length = 0;
@@ -188,7 +188,7 @@ document.addEventListener('click', e => {
 const GLOSSARY = [
   [/\bSA105\b/, 'SA105 is the property pages of the Self Assessment tax return. The box numbers here match that form.'],
   [/\bSA100\b|Self Assessment/i, 'Self Assessment is the yearly tax return to HMRC. It is due online by 31 January after the tax year ends (5 April).'],
-  [/finance cost/i, 'Mortgage interest relief: mortgage interest is not taken off the rent. Instead you get 20% of it off your tax bill (the "finance cost reduction").'],
+  [/finance cost/i, 'Mortgage interest relief: mortgage interest is not taken off the rent. Instead you get 20% of it (24% from April 2027, announced) off your tax bill (the "finance cost reduction").'],
   [/payments? on account/i, 'Advance payments towards next year\'s tax, due 31 January and 31 July, each half of this year\'s bill. Only needed when the bill is over £1,000.'],
   [/\bEnacted\b/, 'Enacted: set by law, for example a tax rate.'],
   [/\bAssumed\b/, 'Assumed: a figure the program has guessed or you have typed as a guess. Replace it with the real figure when you have it.'],

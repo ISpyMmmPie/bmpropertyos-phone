@@ -37,7 +37,7 @@ SCREEN_FN.compare = async main => {
     '<div class="row">' + (d.people.length ? '<label>Owner <select id="cmpP">' + d.people.map(p => '<option value="' + p.id + '"' + (p.id === d.person_id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' : '') +
     '<label>Tax year <select id="cmpY">' + years.map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select></label>' +
     '<button class="ghost noprint" id="cmpPrint">Print or save as PDF</button></div></div>';
-  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Owners and tax first.</p>'; return cmpWire(main, d); }
+  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Tax summary first.</p>'; return cmpWire(main, d); }
   const r = d.rep, s = r.summary;
   h += '<div class="card"><div class="row between"><h3>' + esc(r.person) + ', ' + esc(r.tax_year) + '</h3><div>' + pill('Working figures, not sent to HMRC', 'warn') + '</div></div>' +
     '<p class="big" id="cmpHead">' + esc(s.headline) + '</p>' +

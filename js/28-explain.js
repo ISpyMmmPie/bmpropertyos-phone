@@ -10,7 +10,7 @@ async function boxDialog(person, year, box) {
   try { d = await api('GET', 'taxbox?person=' + person + '&year=' + encodeURIComponent(year) + '&box=' + encodeURIComponent(box)); }
   catch (x) { toast(x.message, true); return; }
   const g = d.guide, m = $('#modal');
-  const money2 = p => p == null ? '' : '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money2 = p => p == null ? '' : (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const lines = d.lines.length
     ? '<table class="tbl"><thead><tr><th>Date</th><th>Property</th><th>Category</th><th>Paid to or from</th><th class="num">Full amount</th><th class="num">Share</th><th class="num">In this box</th></tr></thead><tbody>' +
       d.lines.map(l => '<tr><td class="nowrap">' + ukDate(l.date) + '</td><td>' + esc(l.property) + '</td><td>' + esc(l.category) + (l.worked_out ? ' <span class="pill">worked out</span>' : '') +
@@ -40,7 +40,7 @@ async function missedPanel(el, year) {
   try { r = await api('GET', 'missed?year=' + encodeURIComponent(year)); } catch (x) { return; }
   const live = r.missed.filter(m => !m.fine), fine = r.missed.length - live.length;
   el.innerHTML = '<div class="card"><h3>Costs usually allowed, with nothing recorded for ' + esc(r.tax_year) + '</h3>' +
-    (live.length ? '<p class="muted small">A list to look at, not a claim: nothing is added. If there was a cost, add it on Money in and out (or Mileage and home use); if there was none, mark it fine with a reason.</p>' +
+    (live.length ? '<p class="muted small">A list to look at, not a claim: nothing is added. If there was a cost, add it on Money in and out (or Mileage and use of home); if there was none, mark it fine with a reason.</p>' +
       '<table class="tbl"><tbody>' + live.map(m => '<tr><td style="width:120px">' + esc(m.property) + '</td><td><b>' + esc(m.title) + '</b><div class="muted small">' + esc(m.why) + '</div></td>' +
         '<td class="nowrap">' + (isAdmin() ? '<button data-mfine="' + esc(m.key) + '">None this year</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
       : !r.let ? '<p class="muted">No rent is recorded for ' + esc(r.tax_year) + ', so there is nothing to check yet.</p>'
@@ -76,7 +76,7 @@ SCREEN_FN.rules = async main => {
     '<div class="card">' + (area === 'boxes'
       ? '<table class="tbl"><thead><tr><th>Box</th><th>What goes in it</th><th>What does not</th><th>Source</th></tr></thead><tbody>' +
         d.boxes.map(b => '<tr><td><b>' + esc(b.box) + '</b></td><td class="small">' + esc(b.what) + '</td><td class="small">' + esc(b.not_) + '</td><td class="small muted">' + esc(b.source) + '</td></tr>').join('') + '</tbody></table>' +
-        '<p class="muted small">On the tax summary (Owners and tax), click any box to see the payments that make it up.</p>'
+        '<p class="muted small">On the tax summary (Tax summary), click any box to see the payments that make it up.</p>'
       : '<p class="muted small">In force: law or published guidance. Announced: not yet law when checked. Assumed: no figure published yet, so the last one is carried on. Not a law: usual practice or a mortgage condition.</p>' +
         '<table class="tbl"><thead><tr><th>Area</th><th>Rule</th><th>Status</th><th>Checked</th><th>Source</th></tr></thead><tbody>' +
         d.rules.map(r => '<tr><td class="nowrap">' + esc(r.area) + '</td><td><b>' + esc(r.rule) + '</b></td><td class="nowrap"><span class="pill ' + (r.status === 'In force' ? 'ok' : 'warn') + '">' + esc(r.status) + '</span></td><td class="nowrap">' + (r.checked ? ukDate(r.checked) : '') + '</td><td class="small">' + esc(r.source) + '</td></tr>').join('') + '</tbody></table>') +

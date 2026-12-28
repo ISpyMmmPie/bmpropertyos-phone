@@ -137,7 +137,10 @@ SCREEN_FN.retire = async main => {
     '<div data-rpane="answer"' + (step === 'answer' ? '' : ' hidden') + '><div id="rtOut2"><p class="muted">Working it out…</p></div></div>';
   const go = async () => {
     RT.plan = rtRead(main);
-    try { RT.out = await api('POST', 'retirerun', { plan: RT.plan }); } catch (x) { toast(x.message, true); return; }
+    /* 0.83.0: the phone works nothing out itself: it shows the answer the laptop sent, for the starting assumptions */
+    if (window.bmpos && window.bmpos.phone) {
+      if (d.answer) RT.out = d.answer; else { $('#rtOut2').innerHTML = '<p class="muted">Open this on the laptop first, then refresh.</p>'; return; }
+    } else try { RT.out = await api('POST', 'retirerun', { plan: RT.plan }); } catch (x) { toast(x.message, true); return; }
     const o = RT.out, c = o.cases, last = k => c[k].rows[c[k].rows.length - 1], inc = o.income.central;
     const yrs = c.central.rows.map(r => String(r.year));
     $('#rtHead').innerHTML = '<div class="card answer"><p class="lead">' + (inc
