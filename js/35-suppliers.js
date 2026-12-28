@@ -63,7 +63,7 @@ SCREEN_FN.suppliers = async main => {
   const d = await api('GET', 'suppliers?year=' + P.year);
   const paid = d.suppliers.filter(s => s.count), none = d.suppliers.filter(s => !s.count);
   const opts = d.suppliers.map(s => [s.id, s.name]);
-  main.innerHTML = '<div class="hero"><div><h1>Suppliers</h1><div class="sub">What you have spent with each of your contacts. Click one to see every payment and invoice.</div></div>' +
+  main.innerHTML = '<div class="hero"><div><h1>Spending by supplier</h1><div class="sub">What you have spent with each of your contacts. Click one to see every payment and invoice.</div></div>' +
     '<div class="row">' + yearPicker(render) + '</div></div>' +
     '<div class="card"><table class="grid" style="table-layout:auto;width:100%"><thead><tr><th>Supplier</th><th>Role</th><th class="num">' + esc(P.year) + '</th><th class="num">In all</th><th class="num">Payments</th><th>Last paid</th></tr></thead><tbody>' +
     paid.map(s => '<tr class="go" data-sup="' + s.id + '" style="cursor:pointer"><td><b>' + esc(s.name) + '</b></td><td class="small">' + esc(s.role) + '</td><td class="num">' + (s.year_p ? pounds(s.year_p) : '<span class="muted">-</span>') +

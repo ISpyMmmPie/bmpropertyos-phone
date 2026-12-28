@@ -164,7 +164,7 @@ function wireGrid(id, cols, rows, onEdit) {
 
 /* ---------------------------------------------------------------- the frame */
 const SCREENS = [
-  ['home', 'Home'], ['properties', 'Properties'], ['money', 'Money in and out'], ['owners', 'Owners and tax'], ['sep'],
+  ['home', 'Home'], ['properties', 'Properties'], ['money', 'Money in and out'], ['owners', 'Tax summary'], ['sep'],
   ['settings', 'Settings'], ['history', 'History of changes'], ['sep'],
   ['updates', 'Updates'], ['diagnostics', 'Diagnostics'],
 ];
@@ -227,7 +227,7 @@ async function render() {
   if (typeof sectionBar === 'function') sectionBar();   // 0.56.0: Home and the four sections across the top
   if (typeof gBanner === 'function') gBanner();      // 0.11.1: Reconnect Google when the weekly link has ended
   if (typeof yearBar === 'function') yearBar();      // 0.13.0: the return being prepared and the day-to-day year
-  $('#signOut').onclick = async () => { try { await api('POST', 'logout', {}); } catch (e) { /* signed out anyway */ } S.state = null; S.csrf = null; render(); };
+  $('#signOut').onclick = async () => { try { await api('POST', 'logout', {}); } catch (e) { /* signed out anyway */ } S.state = null; S.csrf = null; if (typeof CMP !== 'undefined') CMP.file = CMP.read = CMP.pdf = null; render(); };
   const nav = $('.nav'); if (nav) nav.scrollTop = navY;
   try { await (SCREEN_FN[S.screen] || SCREEN_FN.home)($('#main')); } catch (x) { $('#main').innerHTML = '<div class="card"><p class="pill bad">Could not show this screen</p><p>' + esc(x.message) + '</p></div>'; }
   document.body.style.minHeight = '';

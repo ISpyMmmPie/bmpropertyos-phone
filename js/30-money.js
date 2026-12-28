@@ -8,7 +8,7 @@ const MONEY_SHEET = SCREEN_FN.money;            // the spreadsheet view, with it
 const MKIND = { in: ['Money in', 'ok'], out: ['Costs', 'bad'], fin: ['Mortgage interest', 'warn'], cap: ['Capital (not a cost)', ''], move: ['Agent transfers', ''] };
 /* MONTHS (Jan to Dec) comes from 07-look.js */
 const mMonth = m => MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
-const pShort = p => '£' + Math.round(p / 100).toLocaleString('en-GB');
+const pShort = p => (Math.round(p / 100) < 0 ? '−' : '') + '£' + Math.abs(Math.round(p / 100)).toLocaleString('en-GB');
 
 function moneyChart(months, sel) {
   const max = Math.max(1, ...months.map(m => Math.max(m.in_p, m.out_p + m.fin_p)));
@@ -146,7 +146,7 @@ SCREEN_FN.money = async main => {
     '<div class="tiles">' +
       tile('in', 'Money in', pShort(s.in_p), s.counts.in + ' payments: rent and other income') +
       tile('out', 'Costs', pShort(s.out_p), s.counts.out + ' payments you can set against the rent') +
-      tile('fin', 'Mortgage interest', pShort(s.fin_p), 'gives a 20% tax reduction, not a cost') +
+      tile('fin', 'Mortgage interest', pShort(s.fin_p), 'gives a tax reduction, not a cost') +
       '<div class="tile"><div class="muted">Left after costs and interest</div><div class="big' + (s.left_p < 0 ? ' neg' : '') + '">' + (s.left_p < 0 ? '−' : '') + pShort(Math.abs(s.left_p)) + '</div><div class="note">before tax: not the taxable profit</div></div>' +
     '</div>' +
     '<div class="card"><div class="row between"><h3>Each month</h3><span class="muted small"><span class="key in"></span> in <span class="key out"></span> out' + (month ? ' · <a id="mAll">show the whole year</a>' : ' · click a month to see only that month') + '</span></div>' + moneyChart(s.months, month) + '</div>' +

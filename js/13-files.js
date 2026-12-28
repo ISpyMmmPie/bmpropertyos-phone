@@ -37,13 +37,14 @@ async function fillThumbs(el) {
 }
 
 function docButtons(d) {     // 0.52.0: View opens it inside the program (kept files and Google Drive links)
-  return (d.has_file || isDriveLink(d.link) ? '<button data-view="' + d.id + '">View</button> ' : '') +
+  return (d.has_file || isDriveLink(d.link) ? '<button data-view="' + d.id + '">View</button> <button data-save="' + d.id + '" title="Save a copy of this file">Download</button> ' : '') +
     (d.link && !d.has_file && !isDriveLink(d.link) ? '<button data-doc="' + d.id + '">Open link</button> ' : '') +
     (isAdmin() ? '<button data-darch="' + d.id + '">Archive</button>' : '');
 }
 
 function wireDocButtons(el, after) {
   $$('[data-view]', el).forEach(b => { b.onclick = () => viewDoc(+b.dataset.view); });
+  $$('[data-save]', el).forEach(b => { b.onclick = () => saveDocs([+b.dataset.save], b); });
   $$('[data-openf]', el).forEach(b => { b.onclick = () => openKept(+b.dataset.openf); });
   $$('[data-doc]', el).forEach(b => { b.onclick = async () => {
     try { await api('POST', 'open_link', { id: +b.dataset.doc }); toast('Opened in your web browser.'); } catch (x) { toast(x.message, true); }
@@ -193,7 +194,7 @@ if (typeof PTAB !== 'undefined') {
         { key: 'job', label: 'Repair job', width: 170, render: r => r.job_id ? esc(jobs[r.job_id] || 'job ' + r.job_id) : '' },
         { key: 'held', label: 'Kept as', width: 150, render: r => r.file_sha ? 'file, ' + kb(r.size_bytes) : r.link ? 'link' : '<span class="muted">noted only</span>' },
         { key: 'notes', label: 'Notes', width: 180, edit: true },
-        { key: 'x', label: '', width: 230, render: r => docButtons(Object.assign({}, r, { has_file: !!r.file_sha, is_photo: (r.mime || '').startsWith('image/') })) }],
+        { key: 'x', label: '', width: 330, render: r => docButtons(Object.assign({}, r, { has_file: !!r.file_sha, is_photo: (r.mime || '').startsWith('image/') })) }],
         d.documents, isAdmin() ? editRec('document') : null) + '</div>';
     setTimeout(() => wireDocButtons(el, render), 0);
     const pick = $('#flPick', el);

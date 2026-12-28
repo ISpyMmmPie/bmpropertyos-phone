@@ -30,7 +30,7 @@ SCREEN_FN.packs = async main => {
     '<div class="card"><div class="row between"><h3>Make a pack</h3><label class="row">Tax year <select id="pkYear">' +
     years.map(y => '<option' + (y === PK.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select></label></div>' +
     (d.people.length ? '<div class="row">' + d.people.map(p => '<button class="primary" data-make="' + p.id + '">' + esc(p.name) + '</button>').join('') +
-      (d.people.length > 1 ? '<button data-make="all">Everyone</button>' : '') + '</div>' : '<p>Add an owner on Owners and tax first.</p>') +
+      (d.people.length > 1 ? '<button data-make="all">Everyone</button>' : '') + '</div>' : '<p>Add an owner on Tax summary first.</p>') +
     (d.people.length ? '<div id="pkCheck" class="small muted" style="margin-top:8px">Checking the documents…</div>' : '') + '</div>' +
     '<div class="card"><div class="row between"><h3>Packs made</h3>' + (d.packs.length ? '<button id="pkFolder">Open the folder</button>' : '') + '</div>' +
     (d.packs.length ? '<table class="grid"><thead><tr><th>File</th><th style="width:80px">Kind</th><th style="width:160px">Made</th><th style="width:90px"></th></tr></thead><tbody>' +

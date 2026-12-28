@@ -53,6 +53,25 @@ async function drawPdf(box, bytes, zoom, info) {
   return doc.numPages;
 }
 
+/* 0.81.0: save a copy. The desktop window asks where to put it; a browser puts it in Downloads. */
+function saveBytes(name, mime, bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' })), a = document.createElement('a');
+  a.href = url; a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 600000);          // kept while the "Save as" window is open
+}
+const canSave = d => d.has_file || !!d.file_sha || isDriveLink(d.link);
+async function saveDocs(ids, btn) {
+  if (btn) btn.disabled = true;
+  if (ids.length > 1) toast('Collecting ' + ids.length + ' files…');
+  try {
+    const r = await api('GET', ids.length > 1 ? 'docsave?ids=' + ids.join(',') : 'docsave?id=' + ids[0]);
+    saveBytes(r.name, r.mime, b64bytes(r.b64));
+    if (r.left_out.length) toast(r.files + ' in the zip. ' + r.left_out.length + ' could not be fetched: see "Not included" inside it.', true);
+  } catch (x) { toast(x.message, true); }
+  if (btn) btn.disabled = false;
+}
+
 /* Show one document over everything. */
 async function viewDoc(id, inbox, packFile) {
   const v = document.createElement('div');
@@ -74,8 +93,10 @@ async function viewDoc(id, inbox, packFile) {
   if (r.where === 'inbox' && window.bmpos) btns.push('<button id="vwIb">Open on this PC</button>');
   if (r.where === 'kept' && window.bmpos) btns.push('<button id="vwPc" title="Open it in the PC\'s own program">Open on this PC</button>');
   if (r.where === 'drive' && isAdmin()) btns.push('<button id="vwKeep" title="Keep a copy in BMPropertyOS, so it shows without Google">Keep a copy here</button>');
+  if (r.ok) btns.push('<button id="vwSave" title="Save a copy of this file">Download</button>');
   if (r.link) btns.push('<button id="vwLink">Open in browser</button>');
   more.innerHTML = btns.join(' ');
+  if ($('#vwSave', v)) $('#vwSave', v).onclick = () => r.id ? saveDocs([r.id], $('#vwSave', v)) : saveBytes(r.name, r.mime, b64bytes(r.b64));
   if ($('#vwPc', v)) $('#vwPc', v).onclick = () => openKept(r.id);
   if ($('#vwIb', v)) $('#vwIb', v).onclick = async () => { try { await api('POST', 'docinbox', { action: 'open', id: r.inbox }); } catch (x) { toast(x.message, true); } };
   if ($('#vwLink', v)) $('#vwLink', v).onclick = async () => {

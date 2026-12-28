@@ -50,6 +50,8 @@ SCREEN_FN.wealth = async main => {
       { key: 'basis', label: 'Value is', width: 100, edit: true, opts: W_BASES, render: r => esc(r.basis ? r.basis[0].toUpperCase() + r.basis.slice(1) : 'Known') },
       { key: 'rate_pct', label: 'Interest or growth %', width: 90, edit: true, num: true },
       { key: 'monthly', label: 'Paid in a month', width: 110, edit: true, num: true, raw: r => poundsRaw(r.monthly_p), render: r => pounds(r.monthly_p) },
+      { key: 'account_id', label: 'Paid in from', width: 140, edit: true, opts: [['', '(not set)']].concat((d.accounts || []).map(a => [String(a.id), a.name])),
+        raw: r => r.account_id == null ? '' : String(r.account_id), render: r => esc(((d.accounts || []).find(a => a.id === r.account_id) || {}).name || '') },
       { key: 'access', label: 'Can be reached', width: 140, edit: true },
       { key: 'notes', label: 'Notes', width: 200, edit: true },
       { key: 'x', label: '', width: 90, render: r => isAdmin() ? '<button data-harch="' + r.id + '">Archive</button>' : '' }],

@@ -3,7 +3,7 @@
      Worth a look), for Everything, Joint or one person; the accounts and whose they are; the next 12 months.
    - Bills and subscriptions: every regular payment, its monthly and yearly cost, whose, when it renews.
    - Spending: the month's household bank lines, each with a suggested category to tick and save.
-   Server side: bmpos/household.py. A bank line has one meaning: a property payment (Reconcile) is never household
+   Server side: bmpos/household.py. A bank line has one meaning: a property payment (the Bank screen) is never household
    spending. Nothing is categorised without a tick. */
 'use strict';
 
@@ -46,7 +46,7 @@ SCREEN_FN.household = async main => {
   if (d.todo) h += '<div class="warnbox">' + d.todo + ' bank line' + (d.todo === 1 ? '' : 's') + ' in ' + esc(hhMonthName(d.month)) + ' still need a category (' + esc(pounds(d.todo_out_p)) + ' out), so the figures above leave them out. ' +
     '<button data-go="hhspend" class="primary">Categorise them</button></div>';
   if (!d.lines) h += '<div class="card"><p>No household bank lines for ' + esc(hhMonthName(d.month)) + ' yet. Drop a statement PDF on <a data-go="inbox">Add documents</a>, or bring in a CSV on <a data-go="import">Bank imports</a>, for a personal or joint account ' +
-    '(lines of the business account come here once Reconcile sets them aside as not for the properties).</p></div>';
+    '(lines of the business account come here once the Bank screen sets them aside as not for the properties).</p></div>';
   // where the money goes
   h += '<div class="two"><div class="card"><div class="row between"><h3>Where the money goes</h3>' + (isAdmin() ? '<button id="hhBudget">Set a budget</button>' : '') + '</div>' +
     (d.categories.length ? d.categories.map(c => {
@@ -74,8 +74,8 @@ SCREEN_FN.household = async main => {
     d.accounts.map(a => '<tr><td>' + esc(a.name) + '</td><td>' + esc(a.kind) + '</td><td>' + (isAdmin() ? '<select data-acct="' + a.id + '"><option value="">Joint</option>' +
       d.people.map(p => '<option value="' + p.id + '"' + (a.person_id === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>'
       : esc((d.people.find(p => p.id === a.person_id) || { name: 'Joint' }).name)) + '</td></tr>').join('') + '</tbody></table>' +
-    '<p class="muted small">Lines of a Business account stay on Reconcile until they are set aside as not for the properties. Joint accounts count half each in a person\'s view.</p>'
-    : '<p class="muted">No bank accounts yet: add one on Reconcile.</p>') + '</div>';
+    '<p class="muted small">Lines of a Business account stay on the Bank screen until they are set aside as not for the properties. Joint accounts count half each in a person\'s view.</p>'
+    : '<p class="muted">No bank accounts yet: add one on the Bank screen.</p>') + '</div>';
   main.innerHTML = h;
   hhWireHead(main);
   $$('[data-acct]', main).forEach(s => { s.onchange = async () => {
@@ -176,16 +176,16 @@ SCREEN_FN.hhspend = async main => {
   h += '<div class="row noprint"><label class="inline">Show <select id="hhShow"><option value="todo"' + (HH.show === 'todo' ? ' selected' : '') + '>Still to categorise</option><option value="all"' + (HH.show === 'all' ? ' selected' : '') + '>Every line</option></select></label>' +
     '<label class="inline">Category <select id="hhCat"><option value="">Any</option>' + d.cats.map(c => '<option' + (c === HH.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
     '</div>';
-  h += '<div class="card">' + (d.lines.length ? '<table class="grid"><thead><tr><th></th><th>Date</th><th>Paid to or from</th><th>Account</th><th class="num">Amount</th><th>Category</th><th></th></tr></thead><tbody>' +
-    d.lines.map(l => '<tr><td></td><td class="nowrap">' + ukDate(l.date) + '</td>' +
+  h += '<div class="card">' + (d.lines.length ? '<table class="grid"><thead><tr><th>Date</th><th>Paid to or from</th><th>Account</th><th class="num">Amount</th><th>Category</th><th></th></tr></thead><tbody>' +
+    d.lines.map(l => '<tr><td class="nowrap">' + ukDate(l.date) + '</td>' +
       '<td>' + esc(l.payee || '') + (l.details ? '<div class="muted small">' + esc(l.details) + '</div>' : '') + '</td><td>' + esc(l.account) + (l.share ? ' <span class="muted small">(' + esc(l.share) + ')</span>' : '') + '</td>' +
       '<td class="num">' + rcAmt(l.amount_p) + '</td>' +
-      '<td>' + (l.category ? esc(l.category) + (l.bill ? '<div class="muted small">' + esc(l.bill) + '</div>' : '')
+      '<td>' + (l.category ? esc(l.category) + (l.bill ? '<div class="muted small">' + esc(l.bill) + '</div>' : '') + (l.counted ? '<div class="muted small">' + esc(l.counted) + '</div>' : '')
         : l.suggestion ? '<span class="muted">Suggested:</span> ' + esc(l.suggestion.cat) + '<div class="muted small">' + esc(l.suggestion.why) + '</div>' : '<span class="muted">Not categorised</span>') + '</td>' +
       '<td class="hhacts">' + (admin ? (l.category ? '<button class="small" data-hhset="' + l.id + '" title="Change the category">Change</button> <button class="small" data-hhun="' + l.id + '">Undo</button>' : '') : '') +
       (l.shared_id ? ' ' + recLink('hh_shared', l.shared_id, 'Shared') : admin && l.amount_p < 0 ? ' <button class="small" data-hhshare="' + l.id + '" title="Put it on the shared-costs tab: the other person owes their part">Share it</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
     : '<p class="muted">' + (HH.show === 'todo' ? 'Every household line in ' + esc(hhMonthName(d.month)) + ' has a category.' : 'No household bank lines in ' + esc(hhMonthName(d.month)) + '.') + '</p>') +
-    '<p class="muted small">Only lines that are not property payments show here: a line matched or recorded on Reconcile belongs to the properties, never to both.</p></div>';
+    '<p class="muted small">Only lines that are not property payments show here: a line matched or recorded on the Bank screen belongs to the properties, never to both.</p></div>';
   main.innerHTML = h;
   hhWireHead(main);
   $('#hhShow').onchange = e => { HH.show = e.target.value; render(); };

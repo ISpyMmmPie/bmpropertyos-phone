@@ -1,10 +1,10 @@
-/* BMPropertyOS 0.3.0: the property screens (Home, Properties, Money in and out, Owners and tax).
+/* BMPropertyOS 0.3.0: the property screens (Home, Properties, Money in and out, Tax summary).
    Every figure comes from the engine. Every add, change and archive is recorded and can be put back from the
    History of changes. */
 'use strict';
 
 const P = { data: null, year: null, prop: null };
-const pounds = p => p == null ? '' : '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pounds = p => p == null ? '' : (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const poundsRaw = p => p == null ? '' : (p / 100).toFixed(2);
 const ukDate = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
 const pill = (t, cls) => '<span class="pill ' + (cls || '') + '">' + esc(t) + '</span>';
@@ -18,7 +18,7 @@ const catOf = code => P.data.categories.find(c => c.code === code) || { label: c
 async function rec(action, table, values, id, reason) {
   const r = await api('POST', 'record', { action, table, values, id, reason });
   /* 0.50.0: a bill given the category Use of home is kept as a household cost, so say where it went */
-  if (r && r.home) setTimeout(() => toast('Kept as a household cost under Mileage and home use: only its business share is claimed (box 29).'), 150);
+  if (r && r.home) setTimeout(() => toast('Kept as a household cost under Mileage and use of home: only its business share is claimed (box 29).'), 150);
   return r;
 }
 function yearPicker(onchange, which) {
@@ -59,11 +59,11 @@ SCREEN_FN.home = async main => {
   await loadP();
   if (!P.data.people.length || !P.data.properties.length) {
     main.innerHTML = '<h1>Home</h1><div class="card"><h3>Getting started</h3><ol class="steps">' +
-      '<li' + (P.data.people.length ? ' class="done"' : '') + '><b>Add the owners</b> (you and your partner) on <a data-go="owners">Owners and tax</a>.</li>' +
+      '<li' + (P.data.people.length ? ' class="done"' : '') + '><b>Add the owners</b> (you and your partner) on <a data-go="owners">Tax summary</a>.</li>' +
       '<li' + (P.data.properties.length ? ' class="done"' : '') + '><b>Add each property</b> on <a data-go="properties">Properties</a>, with who owns what share.</li>' +
       '<li><b>Add the tenancy</b> for each let property (rent, how often, deposit).</li>' +
       '<li><b>Record money in and out</b> on <a data-go="money">Money in and out</a>: rent received, repairs, agent fees, mortgage interest.</li>' +
-      '<li><b>Enter each owner\'s salary</b> for the tax year on Owners and tax, to see the tax summary and the SA105 figures.</li></ol></div>';
+      '<li><b>Enter each owner\'s salary</b> for the tax year on Tax summary, to see the tax summary and the SA105 figures.</li></ol></div>';
     $$('[data-go]', main).forEach(a => { a.onclick = () => { S.screen = a.dataset.go; render(); }; });
     return;
   }
@@ -82,7 +82,7 @@ SCREEN_FN.home = async main => {
       { key: 'taxable', label: 'Taxable property profit', width: 170, num: true },
       { key: 'est', label: 'Extra tax from property', width: 260, render: r => esc(r.estimate.text) + ' ' + statusPill(r.estimate.status) },
       { key: 'why', label: 'Note', width: 360, render: r => '<span class="muted">' + esc(r.estimate.status === 'known' ? '' : (r.estimate.why || '')) + '</span>' }], h.people) +
-    '<p class="muted" style="margin-top:8px">Details and the SA105 boxes: <a data-go="owners">Owners and tax</a>.</p></div>';
+    '<p class="muted" style="margin-top:8px">Details and the SA105 boxes: <a data-go="owners">Tax summary</a>.</p></div>';
   $$('[data-go]', main).forEach(a => { a.onclick = () => { S.screen = a.dataset.go; render(); }; });
 };
 
@@ -130,7 +130,7 @@ async function propertyPage(main, id) {
       { key: 'notes', label: 'Notes', width: 300, edit: true }], [p], isAdmin() ? editRec('property', { price: 'price_p' }) : null) + '</div>' +
     '<div class="card"><div class="row between"><h3>Owners and shares</h3>' + (isAdmin() ? '<button id="addShare">Add an owner\'s share</button>' : '') + '</div>' +
     '<p class="muted">Each owner\'s share from a date. On any day the shares must add up to 100%. To change shares, add new rows from the date of the change (the old ones stay for the earlier years).</p>' +
-    (P.data.people.length ? '' : '<p class="pill warn">Add the owners first, on Owners and tax.</p>') +
+    (P.data.people.length ? '' : '<p class="pill warn">Add the owners first, on Tax summary.</p>') +
     grid('shareGrid', [
       { key: 'person_id', label: 'Owner', width: 180, edit: true, opts: ownerOpts, render: r => esc(personName(r.person_id)) },
       { key: 'pct', label: 'Share %', width: 90, edit: true, num: true }, { key: 'from_date', label: 'From', width: 110, edit: true, render: r => r.from_date === '1900-01-01' ? 'always' : ukDate(r.from_date) },
@@ -216,13 +216,13 @@ SCREEN_FN.money = async main => {
   };
 };
 
-/* ---------------------------------------------------------------- Owners and tax */
+/* ---------------------------------------------------------------- Tax summary */
 SCREEN_FN.owners = async main => {
   await loadP();
   const o = P.data.options;
   // 0.15.0: the summaries are fetched first, so the owners table is on the page when its cells are wired for editing
   const sums = await Promise.all(P.data.people.map(p => api('GET', 'tax?person=' + p.id + '&year=' + P.tyear)));
-  let h = '<div class="row between"><h1>Owners and tax</h1><div class="row">' + yearPicker(render, 'tax') +
+  let h = '<div class="row between"><h1>Tax summary</h1><div class="row">' + yearPicker(render, 'tax') +
     (isAdmin() ? '<button id="addPerson">Add an owner</button>' : '') + '<button id="printTax">Print / save as PDF</button></div></div>' +
     '<div class="card noprint">' + grid('peopleGrid', [{ key: 'name', label: 'Owner', width: 200, edit: true }, { key: 'nation', label: 'Pays tax in', width: 150, edit: true, opts: o.nations },
       { key: 'student_loan', label: 'Student loan plan', width: 190, edit: true, opts: o.sl_plans.map(x => [x, x || 'Not known']), render: r => r.student_loan ? esc(r.student_loan) : pill('Not known', 'bad') },

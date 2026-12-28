@@ -79,3 +79,6 @@ body.phone tr.phrow { cursor: pointer; }
 .phpass { position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .phpass .card { max-width: 420px; width: 100%; background: var(--card, var(--bg)); }
 body.phone .secbar { display: none; }   /* 0.56.0: the phone has its own tabs at the bottom */
+/* 0.83.0: Renters' Rights: the state, the words and the button one under the other, not in three thin columns */
+body.phone table.rr, body.phone .rr tbody, body.phone .rr tr, body.phone .rr td { display: block; width: auto !important; }
+body.phone .rr td { padding: 2px 0; border: 0; } body.phone .rr tr { padding: 10px 0; border-top: 1px solid var(--line); } body.phone .rr td:empty { display: none; }

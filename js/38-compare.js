@@ -6,7 +6,7 @@
 
 SCREENS.splice(SCREENS.findIndex(s => s[0] === 'sa100') + 1, 0, ['compare', 'Compare with the accountants']);
 NAV_ICON.compare = '⇄';
-const CMP = { year: null, person: null, file: null, read: null };
+const CMP = { year: null, person: null, file: null, read: null, pdf: null };
 const CMP_PILL = { 'Same': 'ok', 'Rounding only': 'ok', 'Differs': 'bad', 'Program has no figure': 'warn', 'Accountants only': 'warn', 'Not entered': '' };
 const CMP_FORMS = [['SA105', 'SA105 UK property'], ['SA102', 'SA102 Employment (all jobs together)'], ['SA100', 'SA100 Interest and dividends'], ['Calculation', 'The tax calculation']];
 
@@ -37,12 +37,13 @@ SCREEN_FN.compare = async main => {
     '<div class="row">' + (d.people.length ? '<label>Owner <select id="cmpP">' + d.people.map(p => '<option value="' + p.id + '"' + (p.id === d.person_id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' : '') +
     '<label>Tax year <select id="cmpY">' + years.map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select></label>' +
     '<button class="ghost noprint" id="cmpPrint">Print or save as PDF</button></div></div>';
-  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Owners and tax first.</p>'; return cmpWire(main, d); }
+  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Tax summary first.</p>'; return cmpWire(main, d); }
   const r = d.rep, s = r.summary;
   h += '<div class="card"><div class="row between"><h3>' + esc(r.person) + ', ' + esc(r.tax_year) + '</h3><div>' + pill('Working figures, not sent to HMRC', 'warn') + '</div></div>' +
     '<p class="big" id="cmpHead">' + esc(s.headline) + '</p>' +
     '<p>' + s.compared + ' line' + (s.compared === 1 ? '' : 's') + ' compared: ' + s.same + ' the same, ' + s.differs + ' different' +
     (s.unexplained ? ', <b>' + s.unexplained + ' with no reason found</b> (questions for the accountants)' : '') +
+    (s.matched_off ? ', ' + s.matched_off + ' matched off by you' : '') +
     (s.program_missing ? ', ' + s.program_missing + ' where the program has no figure yet' : '') + '.' +
     (s.profit_difference_p ? ' The differences move the property profit by ' + esc(cmpMoney(s.profit_difference_p)) + '.' : '') + '</p>' +
     '<p class="small muted">Read the accountants\' figures from their PDF below, or type them from their draft return (SA100, SA105) or tax computation and press Save. ' +
@@ -58,17 +59,18 @@ SCREEN_FN.compare = async main => {
         '<td class="num">' + (l.app_p == null ? '<span class="muted">None yet</span>' : esc(pounds(l.app_p))) + '</td>' +
         '<td class="num">' + (isAdmin() ? '<input class="cmpIn" data-k="' + esc(l.key) + '" data-was="' + cmpIn(l.accountant_p) + '" value="' + cmpIn(l.accountant_p) + '" inputmode="decimal" style="width:110px;text-align:right">' : esc(pounds(l.accountant_p))) + '</td>' +
         '<td class="num">' + (l.difference_p ? esc((l.difference_p > 0 ? '+' : '') + cmpMoney(l.difference_p)) : '') + '</td>' +
-        '<td>' + (l.status === 'Not entered' ? '' : pill(l.status, CMP_PILL[l.status])) + '</td>' +
+        '<td>' + (l.status === 'Not entered' ? '' : pill(l.status, CMP_PILL[l.status])) + balPill(l) + '</td>' +
         '<td class="small">' + l.reasons.map(x => cmpText(x) + ' <span class="muted">(' + esc(x.sure) + ')</span>').join('<br>') +
-        (l.source ? '<div class="muted">From: ' + esc(l.source) + '</div>' : '') + '</td></tr>').join('') +
+        balText(l) + (l.source ? '<div class="muted">From: ' + esc(l.source) + '</div>' : '') + '</td></tr>').join('') +
       '</tbody></table></div>';
   });
   if (isAdmin()) h += '<div class="card noprint"><div class="row"><button id="cmpSave">Save the accountants\' figures</button>' +
     '<span class="small muted">Each change is kept in the History of changes and can be put back.</span></div></div>';
   h += '<div class="card"><p class="small muted">' + esc(r.note) + ' A difference is not a mistake by either side: the reasons are found by fixed rules ' +
-    'from your own records and say how sure they are (Fits exactly, Likely, Possible). "Not a match" only names the nearest records to look at. Click a named record to open it. Box numbers as on the 2025-26 forms.</p></div>';
+    'from your own records and say how sure they are (Fits exactly, Likely, Possible). "Not a match" only names the nearest records to look at. Click a named record to open it. Press Match off on a line to tick what makes up its difference yourself. Box numbers as on the 2025-26 forms.</p></div>';
   main.innerHTML = h;
   cmpWire(main, d);
+  balWire(main, d);
   if (canRead) cmpReadWire(d);
   const save = $('#cmpSave');
   if (save) save.onclick = async () => {
@@ -136,7 +138,7 @@ function cmpReadCard(d) {
   const who = d.people.find(p => p.id === d.person_id).name;
   let h = '<div class="card noprint" id="cmpPdf"><h3>Read a tax return PDF</h3>' +
     '<p class="small">Only the tax figures in the lines below are picked up. Your National Insurance number, UTR, address, date of birth and bank details are not picked up or saved. ' +
-    'The PDF is read on this PC and is not kept. You see the figures before anything is saved.</p><div id="cmpKept"></div>';
+    'The PDF is read on this PC and is not saved. It can be shown beside Match off until you close the program, sign out or read another. You see the figures before anything is saved.</p><div id="cmpKept"></div>';
   if (CMP.file && !CMP.read) {
     return h + '<p>The PDF you added is ready to read. Whose return is it?</p><div class="row"><button class="primary" id="cmpGo">Read it as ' + esc(who) + '\'s return</button>' +
       '<button id="cmpDrop">Cancel</button></div>' + (d.people.length > 1 ? '<p class="small muted">To read it for someone else, change Owner at the top first.</p>' : '') + '</div>';
@@ -176,7 +178,7 @@ function cmpReadWire(d) {
     try {
       let r = await api('POST', 'returnpdf', { action: 'read', person_id: d.person_id, tax_year: d.year }, [{ field: 'file0', filename: 'return.pdf', b64: file.b64 }]);
       if (r.draw) r = await cmpReadDrawn(file, d, t => { say.textContent = t; });
-      CMP.read = r;
+      CMP.read = r; balKeep(file.b64, r, d);
     } catch (x) { toast(x.message, true); }
     CMP.busy = false; CMP.file = null;
     if (S.screen === 'compare') render();
@@ -187,7 +189,7 @@ function cmpReadWire(d) {
     readIt({ b64: await fileToB64(f.files[0]) });
   };
   if (go) go.onclick = () => readIt(CMP.file);
-  if (drop) drop.onclick = () => { CMP.file = CMP.read = null; render(); };
+  if (drop) drop.onclick = () => { CMP.file = CMP.read = CMP.pdf = null; render(); };
   if (sv) sv.onclick = async () => {
     const figs = {};
     $$('.cmpTick').forEach(t => { if (t.checked) figs[t.dataset.k] = t.dataset.v; });

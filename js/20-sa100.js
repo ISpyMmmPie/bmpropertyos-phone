@@ -20,7 +20,7 @@ SCREEN_FN.sa100 = async main => {
   let h = '<div class="hero"><div><div class="sub">The whole return, prepared for checking</div><h1>Self Assessment figures</h1></div>' +
     '<div class="row">' + (d.people.length ? '<label>Owner <select id="saP">' + d.people.map(p => '<option value="' + p.id + '"' + (p.id === d.person_id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' : '') +
     '<label>Tax year <select id="saY">' + years.map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select></label></div></div>';
-  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Owners and tax first.</p>'; return wireSa(main, d); }
+  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Tax summary first.</p>'; return wireSa(main, d); }
   const r = d.ret;
   h += '<div class="card"><div class="row between"><h3>' + esc(r.person) + ', ' + esc(r.tax_year) + '</h3><div>' + pill('Prepared, not sent to HMRC', 'warn') + ' ' + statusPill(r.status) + '</div></div>' +
     '<p class="small">' + esc(r.not_sent) + '</p>' +

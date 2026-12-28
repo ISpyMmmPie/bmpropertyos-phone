@@ -1,5 +1,5 @@
 /* BMPropertyOS 0.12.0: Quarters and year end. For one owner and tax year: the property figures in the four Making Tax
-   Digital quarters (always adding up to the year on Owners and tax), and the year-end checklist (bmpos/yearend.py).
+   Digital quarters (always adding up to the year on Tax summary), and the year-end checklist (bmpos/yearend.py).
    Only the ticks you give are written. */
 'use strict';
 
@@ -20,11 +20,11 @@ SCREEN_FN.yearend = async main => {
   let h = '<div class="hero"><div><div class="sub">Making Tax Digital quarters and the year-end checklist</div><h1>Quarters and year end</h1></div>' +
     '<div class="row">' + (d.people.length ? '<label>Owner <select id="yeP">' + d.people.map(p => '<option value="' + p.id + '"' + (p.id === d.person_id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' : '') +
     '<label>Tax year <select id="yeY">' + years.map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select></label></div></div>';
-  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Owners and tax first.</p>'; return wireYe(main, d); }
+  if (!d.people.length) { main.innerHTML = h + '<p>Add an owner on Tax summary first.</p>'; return wireYe(main, d); }
 
   const q = d.quarterly, c = d.checklist;
   h += '<div class="card"><div class="row between"><h3>Quarterly totals: ' + esc(q.person) + ', ' + esc(q.tax_year) + '</h3>' +
-    (q.agrees ? pill('Adds up to Owners and tax', 'ok') : pill('Does not agree with Owners and tax', 'bad')) + '</div>' +
+    (q.agrees ? pill('Adds up to Tax summary', 'ok') : pill('Does not agree with Tax summary', 'bad')) + '</div>' +
     (q.mtd ? '<p class="small">' + esc(q.mtd.text) + '</p>' : '') +
     '<table class="grid"><thead><tr><th>Box</th><th>What</th>' + q.quarters.map(x => '<th class="num">' + esc(x.name) + '<div class="small muted">' +
       esc(ukDate(x.start)) + ' to ' + esc(ukDate(x.end)) + '</div><div class="small muted">due ' + esc(ukDate(x.due)) + (Q_STATE[x.state] ? ' · ' + Q_STATE[x.state] : '') + '</div></th>').join('') +
