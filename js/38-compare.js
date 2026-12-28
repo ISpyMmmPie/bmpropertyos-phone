@@ -43,6 +43,7 @@ SCREEN_FN.compare = async main => {
     '<p class="big" id="cmpHead">' + esc(s.headline) + '</p>' +
     '<p>' + s.compared + ' line' + (s.compared === 1 ? '' : 's') + ' compared: ' + s.same + ' the same, ' + s.differs + ' different' +
     (s.unexplained ? ', <b>' + s.unexplained + ' with no reason found</b> (questions for the accountants)' : '') +
+    (s.matched_off ? ', ' + s.matched_off + ' matched off by you' : '') +
     (s.program_missing ? ', ' + s.program_missing + ' where the program has no figure yet' : '') + '.' +
     (s.profit_difference_p ? ' The differences move the property profit by ' + esc(cmpMoney(s.profit_difference_p)) + '.' : '') + '</p>' +
     '<p class="small muted">Read the accountants\' figures from their PDF below, or type them from their draft return (SA100, SA105) or tax computation and press Save. ' +
@@ -58,17 +59,18 @@ SCREEN_FN.compare = async main => {
         '<td class="num">' + (l.app_p == null ? '<span class="muted">None yet</span>' : esc(pounds(l.app_p))) + '</td>' +
         '<td class="num">' + (isAdmin() ? '<input class="cmpIn" data-k="' + esc(l.key) + '" data-was="' + cmpIn(l.accountant_p) + '" value="' + cmpIn(l.accountant_p) + '" inputmode="decimal" style="width:110px;text-align:right">' : esc(pounds(l.accountant_p))) + '</td>' +
         '<td class="num">' + (l.difference_p ? esc((l.difference_p > 0 ? '+' : '') + cmpMoney(l.difference_p)) : '') + '</td>' +
-        '<td>' + (l.status === 'Not entered' ? '' : pill(l.status, CMP_PILL[l.status])) + '</td>' +
+        '<td>' + (l.status === 'Not entered' ? '' : pill(l.status, CMP_PILL[l.status])) + balPill(l) + '</td>' +
         '<td class="small">' + l.reasons.map(x => cmpText(x) + ' <span class="muted">(' + esc(x.sure) + ')</span>').join('<br>') +
-        (l.source ? '<div class="muted">From: ' + esc(l.source) + '</div>' : '') + '</td></tr>').join('') +
+        balText(l) + (l.source ? '<div class="muted">From: ' + esc(l.source) + '</div>' : '') + '</td></tr>').join('') +
       '</tbody></table></div>';
   });
   if (isAdmin()) h += '<div class="card noprint"><div class="row"><button id="cmpSave">Save the accountants\' figures</button>' +
     '<span class="small muted">Each change is kept in the History of changes and can be put back.</span></div></div>';
   h += '<div class="card"><p class="small muted">' + esc(r.note) + ' A difference is not a mistake by either side: the reasons are found by fixed rules ' +
-    'from your own records and say how sure they are (Fits exactly, Likely, Possible). "Not a match" only names the nearest records to look at. Click a named record to open it. Box numbers as on the 2025-26 forms.</p></div>';
+    'from your own records and say how sure they are (Fits exactly, Likely, Possible). "Not a match" only names the nearest records to look at. Click a named record to open it. Press Match off on a line to tick what makes up its difference yourself. Box numbers as on the 2025-26 forms.</p></div>';
   main.innerHTML = h;
   cmpWire(main, d);
+  balWire(main, d);
   if (canRead) cmpReadWire(d);
   const save = $('#cmpSave');
   if (save) save.onclick = async () => {

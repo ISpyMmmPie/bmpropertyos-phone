@@ -446,6 +446,12 @@ html.bigtext .nav, html.bigtext .drawer { height: calc(100vh / 1.125); }
 .rctick { width: 18px; height: 18px; flex: none; align-self: center; cursor: pointer; }
 .rcline.ticked { background: var(--sel); box-shadow: -8px 0 0 var(--sel), 8px 0 0 var(--sel); }
 .rcbar { z-index: 3; flex-wrap: wrap; } .rcpotlist { max-height: 45vh; overflow: auto; margin: 8px 0; }
+/* 0.80.0: the balancer on Compare with the accountants (js/46-balancer.js) */
+.balbar { position: sticky; top: -1px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; background: var(--card); padding: 8px 0; }
+.balbar > div { flex: 1 1 160px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; } .balbar span { display: block; font-size: 12px; color: var(--muted); }
+.balbar b { font-size: 17px; } .balbar .done { border-color: var(--ok); } .balbar .done b { color: var(--ok); }
+.ballist { max-height: 30vh; overflow: auto; margin-bottom: 10px; } .ballist input { width: 18px; height: 18px; } .balsaved { margin-top: 4px; }
+.baltyped { padding: 4px 0; } .balnew { flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; } .balnew #balWords, #balFind { flex: 1 1 240px; width: auto; } .balnew select { width: auto; }
 
 /* 0.48.0: the menu in sections that open and close */
 .navtoggle { display: flex; width: 100%; align-items: center; justify-content: space-between; background: none; border: 0; border-radius: 0; cursor: pointer; text-align: left; font: inherit; font-size: 11px; box-shadow: none; }
